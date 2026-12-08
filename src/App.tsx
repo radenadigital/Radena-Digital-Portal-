@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
+  ChevronDown,
   Compass,
   GraduationCap,
   HelpCircle,
@@ -26,6 +27,7 @@ import { CoursesView, lessonKey } from './components/CoursesView';
 import { ProductsView, type SelectedProductSection } from './components/ProductsView';
 import { AccountView, HelpView, MyLearningView } from './components/SecondaryViews';
 import {
+  CATALOG_ITEMS,
   CATALOG_SECTIONS,
   COURSES,
   type CatalogResourceItem,
@@ -61,10 +63,27 @@ function getInitialSection(): SelectedProductSection {
   return 'all';
 }
 
+function getInitialSubIndex(sectionId: SelectedProductSection): number {
+  if (sectionId === 'all') return -1;
+  const sec = CATALOG_SECTIONS.find((s) => s.id === sectionId);
+  if (!sec || sec.subs.length <= 1) return -1;
+  const raw = new URLSearchParams(window.location.search).get('sub');
+  if (raw === null) return -1;
+  const parsed = Number(raw);
+  return Number.isInteger(parsed) && parsed >= 0 && parsed < sec.subs.length ? parsed : -1;
+}
+
 export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>(getInitialTab);
   const [selectedSection, setSelectedSection] =
     useState<SelectedProductSection>(getInitialSection);
+  const [selectedSubIndex, setSelectedSubIndex] = useState<number>(() =>
+    getInitialSubIndex(getInitialSection())
+  );
+  const [expandedSidebarSection, setExpandedSidebarSection] = useState<string | null>(() => {
+    const initial = getInitialSection();
+    return initial !== 'all' ? initial : null;
+  });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [adminToken, setAdminToken] = useState<string | null>(null);
@@ -102,6 +121,16 @@ export default function App() {
     sectionCountsMap.set(item.sectionId, (sectionCountsMap.get(item.sectionId) ?? 0) + 1);
   }
 
+  const sectionSubCountsMap = new Map<string, Map<number, number>>();
+  for (const item of [...CATALOG_ITEMS, ...customCatalogItems]) {
+    let inner = sectionSubCountsMap.get(item.sectionId);
+    if (!inner) {
+      inner = new Map<number, number>();
+      sectionSubCountsMap.set(item.sectionId, inner);
+    }
+    inner.set(item.subIndex, (inner.get(item.subIndex) ?? 0) + 1);
+  }
+
   const [member, setMember] = useState<MemberUser | null>(() => {
     try {
       const raw = localStorage.getItem('rb_member_session');
@@ -129,7 +158,8 @@ export default function App() {
     tab: NavTab,
     courseId: string | null = null,
     lessonId: string | null = null,
-    sectionOverride?: SelectedProductSection
+    sectionOverride?: SelectedProductSection,
+    subOverride = -1
   ) {
     setActiveTab(tab);
     setSelectedCourseId(courseId);
@@ -137,39 +167,61 @@ export default function App() {
     setMobileMenuOpen(false);
 
     const nextSection = sectionOverride ?? (tab === 'products' ? selectedSection : 'all');
+    const nextSub = sectionOverride !== undefined ? subOverride : selectedSubIndex;
     if (sectionOverride !== undefined) {
       setSelectedSection(sectionOverride);
+      setSelectedSubIndex(subOverride);
+      setExpandedSidebarSection(sectionOverride !== 'all' ? sectionOverride : null);
     }
 
     const basePath = PATH_BY_TAB[tab];
-    const targetUrl =
-      tab === 'products' && nextSection !== 'all'
-        ? `${basePath}?kategori=${encodeURIComponent(nextSection)}`
-        : basePath;
+    const params = new URLSearchParams();
+    if (tab === 'products' && nextSection !== 'all') {
+      params.set('kategori', nextSection);
+      if (nextSub >= 0) params.set('sub', String(nextSub));
+    }
+    const queryStr = params.toString();
+    const targetUrl = queryStr ? `${basePath}?${queryStr}` : basePath;
 
     if (`${window.location.pathname}${window.location.search}` !== targetUrl) {
-      window.history.pushState({ tab, section: nextSection }, '', targetUrl);
+      window.history.pushState({ tab, section: nextSection, sub: nextSub }, '', targetUrl);
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  function handleSelectProductSection(sectionId: SelectedProductSection) {
+  function handleSelectProductSection(sectionId: SelectedProductSection, subIndex = -1) {
+    const cleanSub = sectionId === 'all' ? -1 : subIndex;
     setSelectedSection(sectionId);
+    setSelectedSubIndex(cleanSub);
+    setExpandedSidebarSection(sectionId !== 'all' ? sectionId : null);
     setActiveTab('products');
     setMobileMenuOpen(false);
-    const targetUrl =
-      sectionId !== 'all'
-        ? `/produk-digital?kategori=${encodeURIComponent(sectionId)}`
-        : '/produk-digital';
+
+    const params = new URLSearchParams();
+    if (sectionId !== 'all') {
+      params.set('kategori', sectionId);
+      if (cleanSub >= 0) params.set('sub', String(cleanSub));
+    }
+    const queryStr = params.toString();
+    const targetUrl = queryStr ? `/produk-digital?${queryStr}` : '/produk-digital';
+
     if (`${window.location.pathname}${window.location.search}` !== targetUrl) {
-      window.history.pushState({ tab: 'products', section: sectionId }, '', targetUrl);
+      window.history.pushState(
+        { tab: 'products', section: sectionId, sub: cleanSub },
+        '',
+        targetUrl
+      );
     }
   }
 
   useEffect(() => {
     function onPopState() {
-      setActiveTab(getInitialTab());
-      setSelectedSection(getInitialSection());
+      const nextTab = getInitialTab();
+      const nextSection = getInitialSection();
+      setActiveTab(nextTab);
+      setSelectedSection(nextSection);
+      setSelectedSubIndex(getInitialSubIndex(nextSection));
+      setExpandedSidebarSection(nextSection !== 'all' ? nextSection : null);
       setSelectedCourseId(null);
       setSelectedLessonId(null);
     }
@@ -242,8 +294,12 @@ export default function App() {
     });
   }
 
-  const activeCategoryLabel =
-    CATALOG_SECTIONS.find((s) => s.id === selectedSection)?.name ?? 'Produk Digital';
+  const activeSectionObj = CATALOG_SECTIONS.find((s) => s.id === selectedSection) ?? null;
+  const activeCategoryLabel = activeSectionObj?.name ?? 'Produk Digital';
+  const activeSubLabel =
+    activeSectionObj && selectedSubIndex >= 0
+      ? activeSectionObj.subs[selectedSubIndex] ?? null
+      : null;
 
   const isCourseDetail = activeTab === 'explore' && Boolean(selectedCourseId);
   const topbarTitle = isCourseDetail
@@ -251,7 +307,9 @@ export default function App() {
     : activeTab === 'products'
       ? selectedSection === 'all'
         ? 'Produk Digital'
-        : `Produk Digital · ${activeCategoryLabel}`
+        : activeSubLabel
+          ? `Produk Digital · ${activeCategoryLabel} · ${activeSubLabel}`
+          : `Produk Digital · ${activeCategoryLabel}`
       : activeTab === 'explore'
         ? 'Jelajahi Kelas'
         : activeTab === 'learning'
@@ -395,29 +453,107 @@ export default function App() {
               {CATALOG_SECTIONS.map((sec) => {
                 const isActive =
                   activeTab === 'products' && selectedSection === sec.id;
+                const hasSubs = sec.subs.length > 1;
+                const isExpanded = hasSubs && expandedSidebarSection === sec.id;
+                const subCounts = sectionSubCountsMap.get(sec.id);
+
                 return (
-                  <button
-                    key={sec.id}
-                    type="button"
-                    aria-current={isActive ? 'page' : undefined}
-                    onClick={() => handleSelectProductSection(sec.id)}
-                    className={`flex min-h-[36px] w-full items-center gap-2 rounded-[8px] px-3 text-left text-[12.5px] transition-colors whitespace-nowrap ${
-                      isActive
-                        ? 'bg-[#f8ecee] font-extrabold text-[#6b1420]'
-                        : 'font-semibold text-[#6e5357] hover:bg-[#fbf8f3] hover:text-[#6b1420]'
-                    }`}
-                  >
-                    <span
-                      className="font-mono-code w-5 text-[11px] font-bold"
-                      style={{ color: isActive ? '#6b1420' : sec.col }}
+                  <div key={sec.id}>
+                    <div
+                      className={`flex min-h-[36px] w-full items-center rounded-[8px] transition-colors ${
+                        isActive
+                          ? 'bg-[#f8ecee] text-[#6b1420]'
+                          : 'text-[#6e5357] hover:bg-[#fbf8f3] hover:text-[#6b1420]'
+                      }`}
                     >
-                      {sec.code}
-                    </span>
-                    <span className="truncate">{sec.name}</span>
-                    <span className="font-mono-code ml-auto text-[11px] text-[#8c7275] tabular-nums">
-                      {sectionCountsMap.get(sec.id) ?? sec.count}
-                    </span>
-                  </button>
+                      <button
+                        type="button"
+                        aria-current={isActive && selectedSubIndex === -1 ? 'page' : undefined}
+                        onClick={() => handleSelectProductSection(sec.id, -1)}
+                        className={`flex min-w-0 flex-1 items-center gap-2 py-1.5 pl-3 pr-1.5 text-left text-[12.5px] whitespace-nowrap ${
+                          isActive ? 'font-extrabold' : 'font-semibold'
+                        }`}
+                      >
+                        <span
+                          className="font-mono-code w-5 shrink-0 text-[11px] font-bold"
+                          style={{ color: isActive ? '#6b1420' : sec.col }}
+                        >
+                          {sec.code}
+                        </span>
+                        <span className="truncate">{sec.name}</span>
+                        <span className="font-mono-code ml-auto text-[11px] text-[#8c7275] tabular-nums">
+                          {sectionCountsMap.get(sec.id) ?? sec.count}
+                        </span>
+                      </button>
+
+                      {hasSubs ? (
+                        <button
+                          type="button"
+                          aria-expanded={isExpanded}
+                          aria-label={`${isExpanded ? 'Tutup' : 'Buka'} sub kategori ${sec.name}`}
+                          onClick={() =>
+                            setExpandedSidebarSection((prev) =>
+                              prev === sec.id ? null : sec.id
+                            )
+                          }
+                          className="mr-1 inline-grid h-7 w-7 shrink-0 place-items-center rounded-md text-[#8c7275] hover:bg-black/5 hover:text-[#6b1420]"
+                        >
+                          <ChevronDown
+                            className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                              isExpanded ? 'rotate-180 text-[#6b1420]' : ''
+                            }`}
+                          />
+                        </button>
+                      ) : (
+                        <span className="w-2 shrink-0" />
+                      )}
+                    </div>
+
+                    {isExpanded && (
+                      <div className="ml-4 mt-0.5 mb-1.5 grid gap-0.5 border-l border-[#eae0d0] pl-2.5">
+                        <button
+                          type="button"
+                          aria-current={
+                            isActive && selectedSubIndex === -1 ? 'page' : undefined
+                          }
+                          onClick={() => handleSelectProductSection(sec.id, -1)}
+                          className={`flex min-h-[30px] w-full items-center justify-between gap-2 rounded-md px-2.5 text-left text-[11.5px] transition-colors ${
+                            isActive && selectedSubIndex === -1
+                              ? 'bg-[#2d0a10] font-bold text-[#e3bc55]'
+                              : 'font-semibold text-[#6e5357] hover:bg-[#fbf8f3] hover:text-[#2d0a10]'
+                          }`}
+                        >
+                          <span className="truncate">Semua</span>
+                          <span className="font-mono-code text-[10px] opacity-80 tabular-nums">
+                            {sectionCountsMap.get(sec.id) ?? sec.count}
+                          </span>
+                        </button>
+
+                        {sec.subs.map((subName, idx) => {
+                          const isSubActive = isActive && selectedSubIndex === idx;
+                          const subCount = subCounts?.get(idx) ?? 0;
+                          return (
+                            <button
+                              key={`${sec.id}-sub-${idx}`}
+                              type="button"
+                              aria-current={isSubActive ? 'page' : undefined}
+                              onClick={() => handleSelectProductSection(sec.id, idx)}
+                              className={`flex min-h-[30px] w-full items-center justify-between gap-2 rounded-md px-2.5 text-left text-[11.5px] transition-colors ${
+                                isSubActive
+                                  ? 'bg-[#2d0a10] font-bold text-[#e3bc55]'
+                                  : 'font-semibold text-[#6e5357] hover:bg-[#fbf8f3] hover:text-[#2d0a10]'
+                              }`}
+                            >
+                              <span className="truncate">{subName}</span>
+                              <span className="font-mono-code text-[10px] opacity-80 tabular-nums">
+                                {subCount}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                 );
               })}
             </div>
@@ -605,7 +741,11 @@ export default function App() {
               query={productQuery}
               onClearQuery={() => setProductQuery('')}
               selectedSection={selectedSection}
-              onSelectSection={handleSelectProductSection}
+              onSelectSection={(secId) => handleSelectProductSection(secId, -1)}
+              selectedSubIndex={selectedSubIndex}
+              onSelectSubIndex={(subIdx) =>
+                handleSelectProductSection(selectedSection, subIdx)
+              }
               member={member}
               onInspectCatalogItem={(item) => setInspectItem(item)}
               onRequireLogin={() => setAuthModalMode('login')}

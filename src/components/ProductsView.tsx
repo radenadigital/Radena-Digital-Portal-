@@ -31,6 +31,8 @@ interface ProductsViewProps {
   onClearQuery: () => void;
   selectedSection: SelectedProductSection;
   onSelectSection: (sectionId: SelectedProductSection) => void;
+  selectedSubIndex: number;
+  onSelectSubIndex: (subIndex: number) => void;
   member: MemberUser | null;
   onInspectCatalogItem: (item: CatalogResourceItem) => void;
   onRequireLogin: () => void;
@@ -102,12 +104,13 @@ export function ProductsView({
   onClearQuery,
   selectedSection,
   onSelectSection,
+  selectedSubIndex,
+  onSelectSubIndex,
   member,
   onInspectCatalogItem,
   onRequireLogin,
   onNavigateCourses,
 }: ProductsViewProps) {
-  const [selectedSubIndex, setSelectedSubIndex] = useState<number>(-1);
   const [sortBy, setSortBy] = useState<'catalog' | 'az'>('catalog');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [page, setPage] = useState(1);
@@ -116,13 +119,8 @@ export function ProductsView({
   const catalogRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    setSelectedSubIndex(-1);
     setPage(1);
-  }, [selectedSection]);
-
-  useEffect(() => {
-    setPage(1);
-  }, [query, selectedSubIndex, sortBy]);
+  }, [selectedSection, query, selectedSubIndex, sortBy]);
 
   const allCatalogItems = useMemo(
     () => [...customCatalogItems, ...CATALOG_ITEMS],
@@ -144,22 +142,10 @@ export function ProductsView({
 
   const normalizedQuery = query.trim().toLocaleLowerCase('id');
   const activeSectionMeta = dynamicSections.find((s) => s.id === selectedSection) ?? null;
-
-  // Subcategory counts for active Radena section
-  const subcategoryCounts = useMemo(() => {
-    if (!activeSectionMeta) return [];
-    const counts = new Map<number, number>();
-    for (const item of allCatalogItems) {
-      if (item.sectionId === activeSectionMeta.id) {
-        counts.set(item.subIndex, (counts.get(item.subIndex) ?? 0) + 1);
-      }
-    }
-    return activeSectionMeta.subs.map((name, idx) => ({
-      idx,
-      name,
-      count: counts.get(idx) ?? 0,
-    }));
-  }, [activeSectionMeta, allCatalogItems]);
+  const activeSubName =
+    activeSectionMeta && selectedSubIndex >= 0
+      ? activeSectionMeta.subs[selectedSubIndex] ?? null
+      : null;
 
   // Catalog Items filtering (for any of the 9 sections or global search)
   const filteredCatalogItems = useMemo(() => {
@@ -269,14 +255,25 @@ export function ProductsView({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               {selectedSection !== 'all' && (
-                <button
-                  type="button"
-                  onClick={() => onSelectSection('all')}
-                  className="mb-1.5 inline-flex items-center gap-1.5 text-xs font-bold text-[#6b1420] hover:underline"
-                >
-                  <ArrowLeft className="h-3.5 w-3.5" />
-                  Semua kategori
-                </button>
+                <div className="mb-1.5 flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => onSelectSection('all')}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-[#6b1420] hover:underline"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    Semua kategori
+                  </button>
+                  {activeSectionMeta && activeSubName && (
+                    <button
+                      type="button"
+                      onClick={() => onSelectSubIndex(-1)}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#9a7414] hover:underline"
+                    >
+                      Semua di {activeSectionMeta.name}
+                    </button>
+                  )}
+                </div>
               )}
               <h2
                 id="product-catalog-title"
@@ -285,7 +282,9 @@ export function ProductsView({
                 {normalizedQuery
                   ? 'Hasil pencarian produk'
                   : activeSectionMeta
-                    ? activeSectionMeta.name
+                    ? activeSubName
+                      ? `${activeSectionMeta.name} · ${activeSubName}`
+                      : activeSectionMeta.name
                     : 'Jelajahi per Kategori'}
               </h2>
               <p className="mt-1 text-sm text-[#6e5357]">
@@ -332,48 +331,6 @@ export function ProductsView({
         {/* Categorized Radena Catalog Section (9 Categories, 1,419 Items) */}
         {showCatalogGrid && (
           <div className="grid gap-4">
-            {/* Sub-category filter bar when active section has multiple sub-categories */}
-            {activeSectionMeta && subcategoryCounts.length > 1 && (
-              <div
-                role="group"
-                aria-label={`Sub-kategori ${activeSectionMeta.name}`}
-                className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#eae0d0] bg-white p-1.5"
-              >
-                <button
-                  type="button"
-                  aria-pressed={selectedSubIndex === -1}
-                  onClick={() => setSelectedSubIndex(-1)}
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
-                    selectedSubIndex === -1
-                      ? 'bg-[#2d0a10] text-[#e3bc55]'
-                      : 'text-[#6e5357] hover:bg-[#fbf8f3]'
-                  }`}
-                >
-                  <span>Semua</span>
-                  <span className="font-mono-code text-[11px] opacity-75 tabular-nums">
-                    {activeSectionMeta.count}
-                  </span>
-                </button>
-                {subcategoryCounts.map((sub) => (
-                  <button
-                    key={sub.idx}
-                    type="button"
-                    aria-pressed={selectedSubIndex === sub.idx}
-                    onClick={() => setSelectedSubIndex(sub.idx)}
-                    className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
-                      selectedSubIndex === sub.idx
-                        ? 'bg-[#2d0a10] text-[#e3bc55]'
-                        : 'text-[#6e5357] hover:bg-[#fbf8f3]'
-                    }`}
-                  >
-                    <span>{sub.name}</span>
-                    <span className="font-mono-code text-[11px] opacity-75 tabular-nums">
-                      {sub.count}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
 
             {/* Toolbar: Count + Sort + View Mode */}
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -637,7 +594,7 @@ export function ProductsView({
                 <button
                   type="button"
                   onClick={() => {
-                    setSelectedSubIndex(-1);
+                    onSelectSubIndex(-1);
                     onSelectSection('all');
                     onClearQuery();
                   }}
