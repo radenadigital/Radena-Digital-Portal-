@@ -229,7 +229,7 @@ export function ProductsView({
           </h1>
           <p className="mt-3.5 max-w-lg text-sm leading-relaxed text-[#f2e5d8]">
             Jelajahi <span className="font-bold text-white tabular-nums">{totalCatalogCount.toLocaleString('id-ID')}</span>{' '}
-            web tools, eBook, eCourse, aset desain, dan direktori AI yang tersusun rapi dalam 9 kategori.
+            web tools, eBook, eCourse Download, aset desain, dan direktori AI yang tersusun rapi dalam 9 kategori.
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <button
@@ -296,53 +296,6 @@ export function ProductsView({
                     : 'Pilih kategori produk digital di bawah atau gunakan menu kiri untuk langsung menyaring.'}
               </p>
             </div>
-          </div>
-
-          {/* Horizontal Category Strip */}
-          <div
-            role="tablist"
-            aria-label="Pilih kategori produk digital"
-            className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#eae0d0] bg-white p-1.5"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={selectedSection === 'all'}
-              onClick={() => onSelectSection('all')}
-              className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors duration-150 whitespace-nowrap shrink-0 ${
-                selectedSection === 'all'
-                  ? 'bg-[#f8ecee] text-[#6b1420]'
-                  : 'text-[#6e5357] hover:bg-[#fbf8f3] hover:text-[#2d0a10]'
-              }`}
-            >
-              <span>Semua Kategori</span>
-              <span className="font-mono-code text-[11px] opacity-75 tabular-nums">
-                {totalCatalogCount}
-              </span>
-            </button>
-
-            {dynamicSections.map((sec) => {
-              const active = selectedSection === sec.id;
-              return (
-                <button
-                  key={sec.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => onSelectSection(sec.id)}
-                  className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors duration-150 whitespace-nowrap shrink-0 ${
-                    active
-                      ? 'bg-[#f8ecee] text-[#6b1420]'
-                      : 'text-[#6e5357] hover:bg-[#fbf8f3] hover:text-[#2d0a10]'
-                  }`}
-                >
-                  <span>{sec.name}</span>
-                  <span className="font-mono-code text-[11px] opacity-75 tabular-nums">
-                    {sec.count}
-                  </span>
-                </button>
-              );
-            })}
           </div>
         </div>
 

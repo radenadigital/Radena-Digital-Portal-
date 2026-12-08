@@ -221,7 +221,7 @@ export default function App() {
   function handleLogout() {
     setMember(null);
     localStorage.removeItem('rb_member_session');
-    setNotice('Kamu telah keluar dari akun Ruang Belajar.');
+    setNotice('Kamu telah keluar dari akun Mesin Digital.');
   }
 
   function handleToggleLesson(courseId: string, lessonId: string) {
@@ -265,7 +265,7 @@ export default function App() {
   const isProductsContext = activeTab === 'products';
   const searchValue = isProductsContext ? productQuery : courseQuery;
   const searchPlaceholder = isProductsContext
-    ? 'Cari produk, tools, eCourse...'
+    ? 'Cari produk, tools, eCourse Download...'
     : 'Cari kelas...';
 
   function handleSearchChange(value: string) {
@@ -333,7 +333,7 @@ export default function App() {
               <BookOpen className="h-[18px] w-[18px]" />
             </span>
             <span className="text-[19px] font-extrabold tracking-tight text-[#2d0a10] whitespace-nowrap">
-              Ruang <span className="text-[#6b1420]">Belajar</span>
+              Mesin <span className="text-[#6b1420]">Digital</span>
             </span>
           </button>
 
@@ -347,7 +347,7 @@ export default function App() {
           </button>
         </div>
 
-        <nav className="mt-7 grid gap-5" aria-label="Menu Ruang Belajar">
+        <nav className="mt-7 grid gap-5" aria-label="Menu Mesin Digital">
           <div>
             <p className="mb-1.5 px-3 text-[11px] font-bold tracking-wide text-[#8c7275]">
               Menu
@@ -492,7 +492,7 @@ export default function App() {
           </div>
 
           <small className="mt-4 block px-1 text-[11px] text-[#8c7275]">
-            © {new Date().getFullYear()} Ruang Belajar
+            © {new Date().getFullYear()} Mesin Digital
           </small>
         </div>
       </aside>
@@ -551,7 +551,7 @@ export default function App() {
                   className="flex h-10 items-center gap-2 rounded-[9px] bg-[#f8ecee] pl-1 pr-3 text-xs font-extrabold text-[#6b1420] transition-colors duration-150 hover:bg-[#f2dde1] whitespace-nowrap shrink-0"
                 >
                   <span className="grid h-8 w-8 place-items-center rounded-[7px] bg-[#6b1420] text-[#e3bc55] text-xs font-extrabold">
-                    {memberInitials || 'RB'}
+                    {memberInitials || 'MD'}
                   </span>
                   <span className="hidden max-w-[120px] truncate sm:inline">
                     {member.name}

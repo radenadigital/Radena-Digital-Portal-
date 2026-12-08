@@ -721,7 +721,7 @@ export function CoursesView({
             Cari tools, eBook, atau aset desain pendukung?
           </h3>
           <p className="mt-1 text-xs leading-relaxed text-[#6e5357]">
-            Lihat koleksi produk digital lintas 9 kategori untuk anggota Ruang Belajar.
+            Lihat koleksi produk digital lintas 9 kategori untuk anggota Mesin Digital.
           </p>
         </div>
         <button

@@ -547,7 +547,7 @@ async function startServer() {
   }
 
   app.listen(port, '0.0.0.0', () => {
-    console.log(`Ruang Belajar server running at http://localhost:${port}`);
+    console.log(`Mesin Digital server running at http://localhost:${port}`);
   });
 }
 

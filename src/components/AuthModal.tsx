@@ -65,7 +65,7 @@ export function AuthModal({ initialMode, onClose, onSuccess }: AuthModalProps) {
     const demoMember: MemberUser = {
       id: 'member-demo',
       name: 'Raka Pratama',
-      email: 'raka@ruangbelajar.id',
+      email: 'raka@mesindigital.id',
       joinedAt: 'Mei 2026',
     };
     onSuccess(demoMember, 'Berhasil masuk sebagai anggota. Semua tautan katalog dan kelas sudah terbuka.');
@@ -121,7 +121,7 @@ export function AuthModal({ initialMode, onClose, onSuccess }: AuthModalProps) {
           storageKey,
           JSON.stringify([...accounts, { ...newMember, password }])
         );
-        onSuccess(newMember, 'Akun Ruang Belajar berhasil dibuat. Selamat belajar!');
+        onSuccess(newMember, 'Akun Mesin Digital berhasil dibuat. Selamat belajar!');
         return;
       }
 
@@ -144,7 +144,7 @@ export function AuthModal({ initialMode, onClose, onSuccess }: AuthModalProps) {
         .replace(/\b\w/g, (c) => c.toUpperCase());
       const member: MemberUser = {
         id: `member-${Date.now()}`,
-        name: derivedName || 'Anggota Ruang Belajar',
+        name: derivedName || 'Anggota Mesin Digital',
         email: trimmedEmail,
         joinedAt: 'Mei 2026',
       };

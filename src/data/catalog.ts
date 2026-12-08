@@ -75,22 +75,33 @@ export const DEFAULT_COURSE_CATEGORIES: string[] = [
 
 export const COURSE_CATEGORIES: string[] = ['Semua', ...DEFAULT_COURSE_CATEGORIES];
 
-export const CATALOG_SECTIONS: CatalogSection[] = typedCatalog.secs.map((sec, sIdx) => ({
-  ...sec,
-  count: typedCatalog.items.filter((it) => it[0] === sIdx).length,
-}));
+const SECTION_DISPLAY_OVERRIDES: Record<string, { name: string; code?: string }> = {
+  ecourse: { name: 'eCourse Download', code: 'EC' },
+  bonus: { name: 'Extra Bonus', code: 'XB' },
+};
+
+export const CATALOG_SECTIONS: CatalogSection[] = typedCatalog.secs.map((sec, sIdx) => {
+  const override = SECTION_DISPLAY_OVERRIDES[sec.id];
+  return {
+    ...sec,
+    name: override?.name ?? sec.name,
+    code: override?.code ?? sec.code,
+    count: typedCatalog.items.filter((it) => it[0] === sIdx).length,
+  };
+});
 
 export const CATALOG_ITEMS: CatalogResourceItem[] = typedCatalog.items.map((tuple, idx) => {
   const [secIdx, subIdx, title, description, url, image] = tuple;
   const sec = typedCatalog.secs[secIdx];
+  const override = sec ? SECTION_DISPLAY_OVERRIDES[sec.id] : undefined;
   const subName = sec?.subs[subIdx] ?? 'Lainnya';
   return {
     id: `${sec?.id ?? 'item'}-${idx}`,
     index: idx,
     sectionId: sec?.id ?? 'lainnya',
     sectionIndex: secIdx,
-    sectionName: sec?.name ?? 'Katalog',
-    sectionCode: sec?.code ?? 'KT',
+    sectionName: override?.name ?? sec?.name ?? 'Katalog',
+    sectionCode: override?.code ?? sec?.code ?? 'KT',
     sectionColor: sec?.col ?? '#6b1420',
     subIndex: subIdx,
     subName,
@@ -110,17 +121,17 @@ export const FAQS: Array<{ question: string; answer: string }> = [
   {
     question: 'Apakah produk digital dan kelasnya gratis?',
     answer:
-      'Ya. Semua kelas dasar di Ruang Belajar gratis untuk anggota terdaftar, dan seluruh katalog produk digital lintas 9 kategori dapat langsung dibuka setelah masuk ke akun anggota.',
+      'Ya. Semua kelas dasar di Mesin Digital gratis untuk anggota terdaftar, dan seluruh katalog produk digital lintas 9 kategori dapat langsung dibuka setelah masuk ke akun anggota.',
   },
   {
     question: 'Bagaimana cara mengakses katalog berdasarkan kategori?',
     answer:
-      'Pilih kategori langsung melalui panel kiri atau tab kategori di halaman Produk Digital—mulai dari Tools & App, eBook & Panduan, eCourse, Aset Digital, Bonus Radena, Direktori AI, Startup Tools, Portofolio, hingga Video & Referensi.',
+      'Pilih kategori langsung melalui panel kiri atau tab kategori di halaman Produk Digital—mulai dari Tools & App, eBook & Panduan, eCourse Download, Aset Digital, Extra Bonus, Direktori AI, Startup Tools, Portofolio, hingga Video & Referensi.',
   },
   {
     question: 'Apa saja format produk yang tersedia di katalog?',
     answer:
-      'Katalog berisi tautan terkurasi ke web tools, folder materi eCourse, eBook panduan PDF, aset desain, direktori AI, portofolio, hingga video referensi.',
+      'Katalog berisi tautan terkurasi ke web tools, folder materi eCourse Download, eBook panduan PDF, aset desain, direktori AI, portofolio, hingga video referensi.',
   },
   {
     question: 'Bagaimana progres belajar disimpan?',

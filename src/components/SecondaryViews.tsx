@@ -101,7 +101,7 @@ export function MyLearningView({
                 Jelajahi Katalog Produk Digital
               </p>
               <p className="mt-1 text-xs text-[#6e5357]">
-                Akses 9 kategori tools, eBook, eCourse, aset desain, dan direktori AI yang sudah terbuka untuk akunmu.
+                Akses 9 kategori tools, eBook, eCourse Download, aset desain, dan direktori AI yang sudah terbuka untuk akunmu.
               </p>
             </div>
             <button
@@ -137,7 +137,7 @@ export function AccountView({
         .slice(0, 2)
         .map((part) => part[0]?.toUpperCase() ?? '')
         .join('')
-    : 'RB';
+    : 'MD';
 
   return (
     <section className="grid gap-6">
@@ -147,7 +147,7 @@ export function AccountView({
           Akun Saya
         </h1>
         <p className="mt-2 text-sm text-[#6e5357]">
-          Lihat detail keanggotaan dan ringkasan aktivitas belajarmu di Ruang Belajar.
+          Lihat detail keanggotaan dan ringkasan aktivitas belajarmu di Mesin Digital.
         </p>
       </div>
 
@@ -217,7 +217,7 @@ export function HelpView() {
           Ada yang bisa dibantu?
         </h1>
         <p className="mt-2 text-sm text-[#6e5357]">
-          Jawaban singkat tentang cara menggunakan produk digital dan kelas di Ruang Belajar.
+          Jawaban singkat tentang cara menggunakan produk digital dan kelas di Mesin Digital.
         </p>
       </div>
 
