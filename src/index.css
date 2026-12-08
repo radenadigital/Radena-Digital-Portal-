@@ -1,0 +1,128 @@
+@import "tailwindcss";
+
+:root {
+  --ink: #2d0a10;
+  --muted: #6e5357;
+  --primary: #6b1420;
+  --strong-primary: #510d16;
+  --gold: #9a7414;
+  --gold-light: #e3bc55;
+  --gold-bg: #f6ebc8;
+  --line: #eae0d0;
+  --canvas: #fbf8f3;
+  --surface: #ffffff;
+  --sidebar: 264px;
+  --header: 68px;
+  --font-display: "Manrope", system-ui, -apple-system, sans-serif;
+  --font-body: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 3px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-mono-code {
+  font-family: var(--font-mono);
+}
+
+/* Hero layered document motif in Gold & Maroon */
+.product-hero-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 220px;
+  height: 150px;
+  flex-shrink: 0;
+}
+
+.product-hero-ring {
+  position: absolute;
+  width: 170px;
+  height: 170px;
+  border-radius: 9999px;
+  border: 1px solid rgba(227, 188, 85, 0.28);
+  box-shadow:
+    0 0 0 26px rgba(227, 188, 85, 0.07),
+    0 0 0 54px rgba(227, 188, 85, 0.03);
+}
+
+.product-hero-sheet {
+  position: relative;
+  width: 92px;
+  height: 110px;
+  border-radius: 13px;
+  background: #f6ebc8;
+  color: #6b1420;
+  display: grid;
+  place-items: center;
+  transform: rotate(-10deg);
+  box-shadow: 0 20px 40px rgba(24, 5, 8, 0.45);
+}
+
+.product-hero-sheet::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1px solid rgba(246, 235, 200, 0.5);
+  transform: translate(18px, -8px) rotate(22deg);
+  z-index: -1;
+}
+
+/* Sidebar subtle concentric gold/sand ornament */
+.side-promo {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.side-promo::after {
+  content: "";
+  position: absolute;
+  width: 118px;
+  height: 118px;
+  border-radius: 9999px;
+  border: 1px solid #ead8aa;
+  top: -44px;
+  right: -36px;
+  z-index: -1;
+  box-shadow:
+    0 0 0 14px rgba(246, 235, 200, 0.45),
+    0 0 0 15px #ead8aa,
+    0 0 0 28px rgba(246, 235, 200, 0.25);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

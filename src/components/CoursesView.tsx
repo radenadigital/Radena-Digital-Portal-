@@ -1,0 +1,738 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  Lock,
+  PlayCircle,
+  SearchX,
+  Sparkles,
+} from 'lucide-react';
+import {
+  COURSES,
+  HERO_IMAGE,
+  type CourseItem,
+  type LessonItem,
+} from '../data/catalog';
+import { getSafeHref, getYouTubeEmbedUrl } from '../utils/url';
+import type { MemberUser } from './AuthModal';
+
+interface CoursesViewProps {
+  courses?: CourseItem[];
+  query: string;
+  onClearQuery: () => void;
+  member: MemberUser | null;
+  completedLessons: Set<string>;
+  selectedCourseId: string | null;
+  selectedLessonId: string | null;
+  onSelectCourse: (courseId: string | null, lessonId?: string | null) => void;
+  onToggleLesson: (courseId: string, lessonId: string) => void;
+  onRequireSignup: () => void;
+  onNavigateProducts: () => void;
+}
+
+export function lessonKey(courseId: string, lessonId: string): string {
+  return `${courseId}/${lessonId}`;
+}
+
+function CourseThumbnail({ course }: { course: CourseItem }) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  return (
+    <div className="relative aspect-[2.15/1] w-full overflow-hidden bg-[#f8ecee]">
+      {!imgFailed ? (
+        <img
+          src={course.image}
+          alt={course.title}
+          referrerPolicy="no-referrer"
+          loading="lazy"
+          onError={() => setImgFailed(true)}
+          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+        />
+      ) : (
+        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#f8ecee] to-[#fbf3e2] p-4 text-center">
+          <span className="text-xs font-bold text-[#6b1420]">{course.title}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function CourseGrid({
+  courses,
+  completedLessons,
+  onOpenCourse,
+}: {
+  courses: CourseItem[];
+  completedLessons: Set<string>;
+  onOpenCourse: (courseId: string) => void;
+}) {
+  return (
+    <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+      {courses.map((course) => {
+        const doneCount = course.lessons.filter((l) =>
+          completedLessons.has(lessonKey(course.id, l.id))
+        ).length;
+        const totalMinutes = course.lessons.reduce((sum, l) => sum + l.minutes, 0);
+        const moduleCount = new Set(
+          course.lessons.map((l) => l.module?.trim()).filter(Boolean)
+        ).size;
+
+        return (
+          <article
+            key={course.id}
+            className="group flex flex-col overflow-hidden rounded-[14px] border border-[#eae0d0] bg-white shadow-xs transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-md"
+          >
+            <button
+              type="button"
+              onClick={() => onOpenCourse(course.id)}
+              aria-label={`Buka kelas ${course.title}`}
+              className="block w-full text-left focus-visible:outline-offset-[-3px]"
+            >
+              <CourseThumbnail course={course} />
+            </button>
+
+            <div className="flex flex-1 flex-col p-5">
+              {/* Clean unboxed metadata */}
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#6e5357]">
+                <span className="text-[#6b1420]">{course.category}</span>
+                <span aria-hidden="true">·</span>
+                <span>{course.level}</span>
+                <span aria-hidden="true">·</span>
+                <span className="text-[#246047]">Gratis</span>
+              </div>
+
+              <h3 className="mt-2 text-lg font-extrabold tracking-tight text-[#2d0a10]">
+                <button
+                  type="button"
+                  onClick={() => onOpenCourse(course.id)}
+                  className="text-left transition-colors duration-150 hover:text-[#6b1420]"
+                >
+                  {course.title}
+                </button>
+              </h3>
+
+              <p className="mt-1.5 text-[13px] leading-relaxed text-[#6e5357]">
+                {course.description}
+              </p>
+
+              {doneCount > 0 && (
+                <div className="mt-4 flex items-center gap-2.5 text-xs font-semibold text-[#6b1420] tabular-nums">
+                  <progress
+                    value={doneCount}
+                    max={course.lessons.length}
+                    aria-label="Progres kelas"
+                    className="h-1.5 w-full overflow-hidden rounded-full accent-[#6b1420]"
+                  />
+                  <span className="whitespace-nowrap shrink-0">
+                    {doneCount}/{course.lessons.length} selesai
+                  </span>
+                </div>
+              )}
+
+              <div className="mt-auto flex items-center gap-4 border-t border-[#eae0d0] pt-3.5 text-xs font-semibold text-[#6e5357] tabular-nums">
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                  <BookOpen className="h-3.5 w-3.5" />
+                  {moduleCount > 0
+                    ? `${moduleCount} bab · ${course.lessons.length} materi`
+                    : `${course.lessons.length} pelajaran`}
+                </span>
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                  <Clock className="h-3.5 w-3.5" />
+                  {totalMinutes} menit
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onOpenCourse(course.id)}
+                  aria-label={`Buka ${course.title}`}
+                  className="ml-auto inline-grid h-8 w-8 place-items-center rounded-lg bg-[#f8ecee] text-[#6b1420] transition-colors duration-150 hover:bg-[#f1dce0]"
+                >
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+function LessonReader({
+  course,
+  lesson,
+  isCompleted,
+  onToggle,
+  onNext,
+}: {
+  course: CourseItem;
+  lesson: LessonItem;
+  isCompleted: boolean;
+  onToggle: () => void;
+  onNext: (() => void) | null;
+}) {
+  const [paragraphs, setParagraphs] = useState<[string, string, string]>([
+    lesson.paragraphs[0] ?? '',
+    lesson.paragraphs[1] ?? '',
+    lesson.exercise ?? '',
+  ]);
+  const [youtubeUrl, setYoutubeUrl] = useState<string | null>(lesson.youtubeUrl ?? null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setParagraphs([
+      lesson.paragraphs[0] ?? '',
+      lesson.paragraphs[1] ?? '',
+      lesson.exercise ?? '',
+    ]);
+    setYoutubeUrl(lesson.youtubeUrl ?? null);
+    const controller = new AbortController();
+    setLoading(true);
+    fetch(`/api/courses/${course.id}/lessons/${lesson.id}`, {
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.paragraphs && Array.isArray(data.paragraphs) && data.paragraphs.length >= 3) {
+          setParagraphs([
+            data.paragraphs[0] ?? '',
+            data.paragraphs[1] ?? '',
+            data.paragraphs[2] ?? '',
+          ]);
+        }
+        if (typeof data?.youtubeUrl === 'string' && data.youtubeUrl.trim()) {
+          setYoutubeUrl(data.youtubeUrl);
+        }
+      })
+      .catch(() => {
+        // Fallback already populated from local catalog
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [course.id, lesson]);
+
+  const index = course.lessons.findIndex((l) => l.id === lesson.id);
+  const embedUrl = youtubeUrl ? getYouTubeEmbedUrl(youtubeUrl) : null;
+
+  return (
+    <article className="rounded-2xl border border-[#eae0d0] bg-white p-6 sm:p-8">
+      <p className="text-xs font-bold tracking-wide text-[#9a7414] tabular-nums">
+        {lesson.module ? `${lesson.module} · ` : ''}
+        Pelajaran {index + 1} dari {course.lessons.length}
+      </p>
+      <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-[#2d0a10] sm:text-3xl">
+        {lesson.title}
+      </h2>
+      <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-[#6e5357] tabular-nums">
+        <Clock className="h-3.5 w-3.5" />
+        {lesson.minutes} menit · {embedUrl ? 'Video & materi' : 'Bacaan & latihan'}
+      </p>
+
+      {embedUrl && youtubeUrl && (
+        <div className="mt-5 grid gap-2">
+          <div className="aspect-video w-full overflow-hidden rounded-xl border border-[#eae0d0] bg-[#1f060a]">
+            <iframe
+              src={embedUrl}
+              title={`Video ${lesson.title}`}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+              className="h-full w-full"
+            />
+          </div>
+          <div className="flex justify-end">
+            <a
+              href={getSafeHref(youtubeUrl)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#6b1420] hover:underline"
+            >
+              Buka video di YouTube
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </div>
+        </div>
+      )}
+
+      {(paragraphs[0] || paragraphs[1]) && (
+        <div className={`mt-5 grid gap-4 text-[15px] leading-relaxed text-[#4d2c31] ${loading ? 'opacity-80' : ''}`}>
+          {paragraphs[0] && <p>{paragraphs[0]}</p>}
+          {paragraphs[1] && <p>{paragraphs[1]}</p>}
+        </div>
+      )}
+
+      {paragraphs[2] && (
+        <div className="mt-6 rounded-xl border border-[#e3cc98] bg-[#fbf3e2] p-4">
+          <p className="flex items-center gap-2 text-xs font-extrabold text-[#6b1420]">
+            <Sparkles className="h-4 w-4 text-[#9a7414]" />
+            Latihan singkat
+          </p>
+          <p className="mt-1.5 text-sm leading-relaxed text-[#4d2c31]">{paragraphs[2]}</p>
+        </div>
+      )}
+
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#eae0d0] pt-5">
+        <button
+          type="button"
+          onClick={onToggle}
+          className={`inline-flex h-10 items-center gap-2 rounded-lg px-4 text-xs font-bold transition-colors duration-150 whitespace-nowrap ${
+            isCompleted
+              ? 'border border-[#e5ced2] bg-white text-[#6b1420] hover:bg-[#f8ecee]'
+              : 'bg-[#6b1420] text-white shadow-xs hover:bg-[#510d16]'
+          }`}
+        >
+          <CheckCircle2 className="h-4 w-4" />
+          {isCompleted ? 'Batalkan selesai' : 'Tandai selesai'}
+        </button>
+
+        {onNext && (
+          <button
+            type="button"
+            onClick={onNext}
+            className="inline-flex h-10 items-center gap-1.5 text-xs font-extrabold text-[#6b1420] hover:underline whitespace-nowrap"
+          >
+            Pelajaran selanjutnya
+            <ArrowRight className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+    </article>
+  );
+}
+
+export function CoursesView({
+  courses = COURSES,
+  query,
+  onClearQuery,
+  member,
+  completedLessons,
+  selectedCourseId,
+  selectedLessonId,
+  onSelectCourse,
+  onToggleLesson,
+  onRequireSignup,
+  onNavigateProducts,
+}: CoursesViewProps) {
+  const [selectedCategory, setSelectedCategory] = useState<string>('Semua');
+  const [heroImgError, setHeroImgError] = useState(false);
+  const catalogRef = useRef<HTMLElement>(null);
+
+  const availableCategories = [
+    'Semua',
+    ...Array.from(new Set(courses.map((c) => c.category.trim()).filter(Boolean))),
+  ];
+
+  useEffect(() => {
+    if (selectedCategory !== 'Semua' && !availableCategories.includes(selectedCategory)) {
+      setSelectedCategory('Semua');
+    }
+  }, [courses, selectedCategory]);
+
+  const selectedCourse = selectedCourseId
+    ? courses.find((c) => c.id === selectedCourseId) ?? null
+    : null;
+
+  if (selectedCourse) {
+    const activeLesson =
+      selectedCourse.lessons.find((l) => l.id === selectedLessonId) ??
+      selectedCourse.lessons[0];
+    const activeIndex = selectedCourse.lessons.findIndex((l) => l.id === activeLesson.id);
+    const nextLesson = selectedCourse.lessons[activeIndex + 1] ?? null;
+    const totalMinutes = selectedCourse.lessons.reduce((sum, l) => sum + l.minutes, 0);
+
+    return (
+      <div className="grid gap-6">
+        <div>
+          <button
+            type="button"
+            onClick={() => onSelectCourse(null)}
+            className="inline-flex h-10 items-center gap-1.5 text-xs font-extrabold text-[#6b1420] hover:underline whitespace-nowrap"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Kembali ke katalog kelas
+          </button>
+        </div>
+
+        {/* Course detail banner */}
+        <section className="grid grid-cols-1 items-stretch overflow-hidden rounded-2xl border border-[#e3cc98] bg-[#fbf3e2] lg:grid-cols-[1.25fr_1fr]">
+          <div className="flex flex-col justify-center p-7 sm:p-9">
+            <div className="flex items-center gap-2 text-xs font-bold text-[#9a7414]">
+              <span>{selectedCourse.category}</span>
+              <span aria-hidden="true">·</span>
+              <span>{selectedCourse.level}</span>
+              <span aria-hidden="true">·</span>
+              <span>Gratis</span>
+            </div>
+            <h1 className="mt-2.5 text-3xl font-extrabold tracking-tight text-[#2d0a10] sm:text-4xl">
+              {selectedCourse.title}
+            </h1>
+            <p className="mt-2.5 text-sm leading-relaxed text-[#4d2c31]">
+              {selectedCourse.description}
+            </p>
+            <div className="mt-5 flex flex-wrap items-center gap-4 text-xs font-bold text-[#6b1420] tabular-nums">
+              <span className="inline-flex items-center gap-1.5">
+                <BookOpen className="h-4 w-4" />
+                {selectedCourse.lessons.length} pelajaran
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Clock className="h-4 w-4" />
+                {totalMinutes} menit
+              </span>
+            </div>
+          </div>
+
+          <div className="min-h-[210px] bg-[#f3dce0]">
+            <img
+              src={selectedCourse.image}
+              alt={selectedCourse.title}
+              referrerPolicy="no-referrer"
+              className="h-full w-full object-cover"
+            />
+          </div>
+        </section>
+
+        {/* Lessons + Reader */}
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[0.85fr_1.35fr]">
+          <section className="rounded-2xl border border-[#eae0d0] bg-white p-5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-lg font-extrabold text-[#2d0a10]">Daftar pelajaran</h2>
+              <span className="font-mono-code text-xs font-semibold text-[#6e5357] tabular-nums">
+                {selectedCourse.lessons.length} materi
+              </span>
+            </div>
+            <div className="mt-3 grid gap-3">
+              {(() => {
+                const groups: Array<{
+                  name: string;
+                  items: Array<{ lesson: LessonItem; idx: number }>;
+                }> = [];
+                selectedCourse.lessons.forEach((lesson, idx) => {
+                  const groupName = lesson.module?.trim() || '';
+                  const existing = groups.find((g) => g.name === groupName);
+                  if (existing) {
+                    existing.items.push({ lesson, idx });
+                  } else {
+                    groups.push({ name: groupName, items: [{ lesson, idx }] });
+                  }
+                });
+
+                const hasNamedGroups = groups.some((g) => Boolean(g.name));
+
+                return groups.map((group, gIdx) => {
+                  const groupDone = group.items.filter(({ lesson }) =>
+                    completedLessons.has(lessonKey(selectedCourse.id, lesson.id))
+                  ).length;
+
+                  return (
+                    <div key={`${group.name || 'umum'}-${gIdx}`} className="grid gap-2">
+                      {hasNamedGroups && (
+                        <div className="flex items-center justify-between gap-2 rounded-lg bg-[#fbf3e2] px-3 py-1.5 border border-[#e3cc98]">
+                          <span className="text-xs font-extrabold text-[#6b1420] truncate">
+                            {group.name || 'Materi Lainnya'}
+                          </span>
+                          <span className="font-mono-code text-[11px] font-bold text-[#9a7414] tabular-nums shrink-0">
+                            {groupDone}/{group.items.length}
+                          </span>
+                        </div>
+                      )}
+
+                      {group.items.map(({ lesson, idx }) => {
+                        const isCurrent = member && activeLesson.id === lesson.id;
+                        const isDone = completedLessons.has(
+                          lessonKey(selectedCourse.id, lesson.id)
+                        );
+
+                        return (
+                          <button
+                            key={lesson.id}
+                            type="button"
+                            aria-current={isCurrent ? 'step' : undefined}
+                            onClick={() =>
+                              member
+                                ? onSelectCourse(selectedCourse.id, lesson.id)
+                                : onRequireSignup()
+                            }
+                            className={`grid grid-cols-[34px_1fr_auto] items-center gap-3 rounded-xl border p-2.5 text-left transition-colors duration-150 ${
+                              isCurrent
+                                ? 'border-[#e5ced2] bg-[#f8ecee]'
+                                : 'border-[#eae0d0] bg-white hover:bg-[#fbf8f3]'
+                            }`}
+                          >
+                            <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#f8ecee] text-xs font-extrabold text-[#6b1420] tabular-nums">
+                              {isDone ? (
+                                <CheckCircle2 className="h-4 w-4" />
+                              ) : (
+                                String(idx + 1).padStart(2, '0')
+                              )}
+                            </span>
+                            <span className="min-w-0">
+                              <strong className="block truncate text-xs font-bold text-[#2d0a10]">
+                                {lesson.title}
+                              </strong>
+                              <small className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#6e5357] tabular-nums">
+                                <span>{lesson.minutes} menit</span>
+                                {lesson.youtubeUrl && (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <span className="inline-flex items-center gap-1 font-semibold text-[#6b1420]">
+                                      <PlayCircle className="h-3 w-3" />
+                                      Video
+                                    </span>
+                                  </>
+                                )}
+                              </small>
+                            </span>
+                            {member ? (
+                              <ArrowRight className="h-4 w-4 text-[#6b1420]" />
+                            ) : (
+                              <Lock className="h-4 w-4 text-[#8c7275]" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                });
+              })()}
+            </div>
+          </section>
+
+          <div>
+            {member ? (
+              <LessonReader
+                course={selectedCourse}
+                lesson={activeLesson}
+                isCompleted={completedLessons.has(
+                  lessonKey(selectedCourse.id, activeLesson.id)
+                )}
+                onToggle={() => onToggleLesson(selectedCourse.id, activeLesson.id)}
+                onNext={
+                  nextLesson
+                    ? () => onSelectCourse(selectedCourse.id, nextLesson.id)
+                    : null
+                }
+              />
+            ) : (
+              <div className="grid justify-items-center gap-3 rounded-2xl border border-[#eae0d0] bg-white px-6 py-12 text-center">
+                <Sparkles className="h-7 w-7 text-[#9a7414]" />
+                <h3 className="text-lg font-extrabold text-[#2d0a10]">
+                  Kelas gratis untuk anggota
+                </h3>
+                <p className="max-w-sm text-sm leading-relaxed text-[#6e5357]">
+                  Buat akun gratis atau masuk sebagai Anggota Demo untuk membuka semua
+                  materi bacaan, latihan singkat, dan menyimpan progresmu.
+                </p>
+                <button
+                  type="button"
+                  onClick={onRequireSignup}
+                  className="mt-2 inline-flex h-10 items-center gap-2 rounded-lg bg-[#6b1420] px-4 text-xs font-bold text-white shadow-xs hover:bg-[#510d16] whitespace-nowrap"
+                >
+                  Masuk atau daftar gratis
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const normalizedQuery = query.trim().toLocaleLowerCase('id');
+  const filteredCourses = courses.filter((course) => {
+    const matchesCategory =
+      selectedCategory === 'Semua' || course.category === selectedCategory;
+    const matchesQuery =
+      !normalizedQuery ||
+      `${course.title} ${course.description} ${course.category}`
+        .toLocaleLowerCase('id')
+        .includes(normalizedQuery);
+    return matchesCategory && matchesQuery;
+  });
+
+  const featured = courses[0] ?? null;
+
+  return (
+    <div className="grid gap-8">
+      {/* Editorial Hero */}
+      <section className="relative isolate flex min-h-[330px] flex-col justify-between overflow-hidden rounded-[18px] bg-[#2b070c] p-7 text-white sm:p-10 lg:px-12 lg:py-11">
+        {!heroImgError && (
+          <img
+            src={HERO_IMAGE}
+            alt="Suasana ruang belajar kreatif"
+            referrerPolicy="no-referrer"
+            onError={() => setHeroImgError(true)}
+            className="absolute inset-y-0 right-0 -z-20 h-full w-full object-cover opacity-50 sm:w-[60%] sm:opacity-100"
+          />
+        )}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 -z-10 bg-gradient-to-r from-[#2b070c] via-[#410b13]/95 to-[#410b13]/30"
+        />
+
+        <div className="max-w-lg">
+          <p className="text-xs font-bold tracking-wide text-[#e3bc55]">
+            Kelas Kreatif untuk Semua
+          </p>
+          <h1 className="mt-2.5 text-3xl font-extrabold tracking-tight text-white sm:text-5xl lg:leading-[1.06]">
+            Mulai belajar, <span className="text-[#e3bc55]">tumbuh lebih jauh.</span>
+          </h1>
+          <p className="mt-3.5 max-w-md text-sm leading-relaxed text-[#f2e5d8]">
+            Kelas praktis untuk mengasah keterampilan desain, menulis, dan produktivitas.
+            Mulai gratis, belajar sesuai ritmemu.
+          </p>
+          <button
+            type="button"
+            onClick={() =>
+              catalogRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            }
+            className="mt-6 inline-flex h-11 items-center gap-2 rounded-lg bg-white px-4 text-xs font-extrabold text-[#6b1420] transition-colors duration-150 hover:bg-[#f6ebc8] whitespace-nowrap"
+          >
+            Jelajahi kelas
+            <ArrowDown className="h-4 w-4" />
+          </button>
+        </div>
+
+        {featured && (
+          <button
+            type="button"
+            onClick={() => onSelectCourse(featured.id)}
+            className="mt-6 grid w-fit gap-1 rounded-xl border border-[#e3bc55]/35 bg-[#2b070c]/80 px-4 py-3 text-left backdrop-blur-md transition-colors duration-150 hover:bg-[#510d16]/90 sm:absolute sm:bottom-6 sm:right-6 sm:mt-0"
+          >
+            <span className="flex items-center gap-1.5 text-[11px] font-bold text-[#e3bc55]">
+              <Sparkles className="h-3.5 w-3.5" />
+              Kelas pilihan
+            </span>
+            <strong className="flex items-center gap-2 text-xs font-extrabold text-white">
+              {featured.title}
+              <ArrowRight className="h-3.5 w-3.5" />
+            </strong>
+          </button>
+        )}
+      </section>
+
+      {/* Course Catalog */}
+      <section ref={catalogRef} aria-labelledby="course-catalog-title" className="scroll-mt-24">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div>
+            <p className="text-xs font-bold tracking-wide text-[#9a7414]">
+              Katalog Kelas
+            </p>
+            <h2
+              id="course-catalog-title"
+              className="mt-1.5 text-2xl font-extrabold tracking-tight text-[#2d0a10] sm:text-3xl"
+            >
+              {normalizedQuery ? 'Hasil pencarian kelas' : 'Temukan kelasmu'}
+            </h2>
+            <p className="mt-1.5 text-sm text-[#6e5357]">
+              {normalizedQuery
+                ? `Kelas yang cocok dengan "${query.trim()}".`
+                : 'Pilih topik yang menarik dan mulai belajar hari ini.'}
+            </p>
+          </div>
+
+          <span className="text-xs font-semibold text-[#6e5357] tabular-nums whitespace-nowrap shrink-0">
+            {filteredCourses.length} kelas
+          </span>
+        </div>
+
+        {courses.length > 0 && (
+          <div className="mt-5 flex flex-wrap items-center gap-1.5 rounded-xl border border-[#eae0d0] bg-white p-1 w-fit">
+            {availableCategories.map((category) => {
+              const active = selectedCategory === category;
+              return (
+                <button
+                  key={category}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setSelectedCategory(category)}
+                  className={`h-9 rounded-lg px-3.5 text-xs font-bold transition-colors duration-150 whitespace-nowrap shrink-0 ${
+                    active
+                      ? 'bg-[#f8ecee] text-[#6b1420]'
+                      : 'text-[#6e5357] hover:bg-[#fbf8f3] hover:text-[#2d0a10]'
+                  }`}
+                >
+                  {category === 'Semua' ? 'Semua Kelas' : category}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="mt-5">
+          {courses.length === 0 ? (
+            <div className="grid justify-items-center gap-2.5 rounded-2xl border border-[#eae0d0] bg-white px-6 py-12 text-center">
+              <BookOpen className="h-7 w-7 text-[#6b1420]" />
+              <h3 className="text-lg font-bold text-[#2d0a10]">
+                Belum ada kelas tersedia
+              </h3>
+              <p className="max-w-sm text-sm text-[#6e5357]">
+                Daftar kelas saat ini masih kosong dan akan ditambahkan oleh admin. Kamu tetap bisa menjelajahi koleksi produk digital terlebih dahulu.
+              </p>
+              <button
+                type="button"
+                onClick={onNavigateProducts}
+                className="mt-2 inline-flex h-10 items-center gap-2 rounded-lg bg-[#6b1420] px-4 text-xs font-bold text-white shadow-xs hover:bg-[#510d16] whitespace-nowrap"
+              >
+                Jelajahi produk digital
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+          ) : filteredCourses.length > 0 ? (
+            <CourseGrid
+              courses={filteredCourses}
+              completedLessons={completedLessons}
+              onOpenCourse={(id) => onSelectCourse(id)}
+            />
+          ) : (
+            <div className="grid justify-items-center gap-2.5 rounded-2xl border border-[#eae0d0] bg-white px-6 py-12 text-center">
+              <SearchX className="h-7 w-7 text-[#6b1420]" />
+              <h3 className="text-lg font-bold text-[#2d0a10]">
+                Tidak ada kelas yang cocok
+              </h3>
+              <p className="max-w-sm text-sm text-[#6e5357]">
+                Coba kata kunci atau kategori lain.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedCategory('Semua');
+                  onClearQuery();
+                }}
+                className="mt-2 inline-flex h-10 items-center justify-center rounded-lg border border-[#e5ced2] bg-white px-4 text-xs font-bold text-[#6b1420] hover:bg-[#f8ecee]"
+              >
+                Lihat semua kelas
+              </button>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Cross-link callout */}
+      <section className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#e3cc98] bg-[#fbf3e2] p-5 sm:flex-row sm:items-center">
+        <div>
+          <h3 className="text-sm font-extrabold text-[#2d0a10]">
+            Cari tools, eBook, atau aset desain pendukung?
+          </h3>
+          <p className="mt-1 text-xs leading-relaxed text-[#6e5357]">
+            Lihat koleksi produk digital lintas 9 kategori untuk anggota Ruang Belajar.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onNavigateProducts}
+          className="inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-xs font-extrabold text-[#6b1420] border border-[#e3cc98] transition-colors duration-150 hover:bg-[#f6ebc8] whitespace-nowrap shrink-0"
+        >
+          Jelajahi produk digital
+          <ArrowRight className="h-4 w-4" />
+        </button>
+      </section>
+    </div>
+  );
+}

@@ -1,0 +1,1332 @@
+import React, { useEffect, useState } from 'react';
+import {
+  ArrowRight,
+  BookPlus,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  FolderPlus,
+  KeyRound,
+  LogOut,
+  Pencil,
+  Plus,
+  ShieldCheck,
+  Trash2,
+  X,
+} from 'lucide-react';
+import {
+  CATALOG_SECTIONS,
+  DEFAULT_COURSE_CATEGORIES,
+  type CatalogResourceItem,
+  type CourseItem,
+} from '../data/catalog';
+import { getSafeHref } from '../utils/url';
+
+interface AdminViewProps {
+  adminToken: string | null;
+  onSetAdminToken: (token: string | null) => void;
+  customCourses: CourseItem[];
+  customCatalogItems: CatalogResourceItem[];
+  onRefreshCustomContent: () => Promise<void>;
+  onOpenCourse: (courseId: string) => void;
+  onOpenCatalogSection: (sectionId: string) => void;
+  onNotify: (msg: string) => void;
+}
+
+interface LessonDraft {
+  id?: string;
+  title: string;
+  minutes: number;
+  module: string;
+  youtubeUrl: string;
+  paragraph1: string;
+  paragraph2: string;
+  exercise: string;
+}
+
+function emptyLesson(defaultModule = ''): LessonDraft {
+  return {
+    title: '',
+    minutes: 8,
+    module: defaultModule,
+    youtubeUrl: '',
+    paragraph1: '',
+    paragraph2: '',
+    exercise: '',
+  };
+}
+
+export function AdminView({
+  adminToken,
+  onSetAdminToken,
+  customCourses,
+  customCatalogItems,
+  onRefreshCustomContent,
+  onOpenCourse,
+  onOpenCatalogSection,
+  onNotify,
+}: AdminViewProps) {
+  const [statusLoading, setStatusLoading] = useState(true);
+  const [adminReady, setAdminReady] = useState(true);
+  const [setupPassword, setSetupPassword] = useState('');
+  const [setupConfirm, setSetupConfirm] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+
+  const [adminTab, setAdminTab] = useState<'course' | 'ecourse'>('course');
+
+  // Interactive Course Form
+  const [courseTitle, setCourseTitle] = useState('');
+  const [courseCategory, setCourseCategory] = useState<string>('Desain');
+  const [extraCategories, setExtraCategories] = useState<string[]>([]);
+  const [addingCategory, setAddingCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [courseLevel, setCourseLevel] = useState('Pemula');
+  const [courseDesc, setCourseDesc] = useState('');
+  const [lessons, setLessons] = useState<LessonDraft[]>([emptyLesson()]);
+  const [expandedLessons, setExpandedLessons] = useState<Set<number>>(() => new Set([0]));
+  const [editingCourseId, setEditingCourseId] = useState<string | null>(null);
+  const [wasEdited, setWasEdited] = useState(false);
+  const [courseBusy, setCourseBusy] = useState(false);
+  const [courseError, setCourseError] = useState('');
+  const [lastCreatedCourseId, setLastCreatedCourseId] = useState<string | null>(null);
+  const courseFormRef = React.useRef<HTMLFormElement>(null);
+
+  const lessonModuleSuggestions = React.useMemo(() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    for (const l of lessons) {
+      const m = l.module.trim();
+      if (m && !seen.has(m.toLowerCase())) {
+        seen.add(m.toLowerCase());
+        list.push(m);
+      }
+    }
+    return list;
+  }, [lessons]);
+
+  const availableCategories = React.useMemo(() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    for (const cat of [
+      ...DEFAULT_COURSE_CATEGORIES,
+      ...extraCategories,
+      ...customCourses.map((c) => c.category),
+    ]) {
+      const clean = cat.trim();
+      const key = clean.toLowerCase();
+      if (clean && !seen.has(key)) {
+        seen.add(key);
+        list.push(clean);
+      }
+    }
+    return list;
+  }, [extraCategories, customCourses]);
+
+  // Catalog / eCourse Link Form
+  const [sectionId, setSectionId] = useState('ecourse');
+  const [subIndex, setSubIndex] = useState(0);
+  const [itemTitle, setItemTitle] = useState('');
+  const [itemDesc, setItemDesc] = useState('');
+  const [itemUrl, setItemUrl] = useState('');
+  const [itemBusy, setItemBusy] = useState(false);
+  const [itemError, setItemError] = useState('');
+  const [lastCreatedSectionId, setLastCreatedSectionId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setStatusLoading(true);
+    fetch('/api/admin/status')
+      .then((res) => res.json())
+      .then((data: { ready?: boolean }) => {
+        if (active) setAdminReady(Boolean(data.ready));
+      })
+      .catch(() => {
+        if (active) setAdminReady(true);
+      })
+      .finally(() => {
+        if (active) setStatusLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleSetupSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthError('');
+    if (setupPassword.trim().length < 8) {
+      setAuthError('Kata sandi admin minimal 8 karakter.');
+      return;
+    }
+    if (setupPassword !== setupConfirm) {
+      setAuthError('Konfirmasi kata sandi tidak sama.');
+      return;
+    }
+    setAuthBusy(true);
+    try {
+      const res = await fetch('/api/admin/setup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: setupPassword }),
+      });
+      const data = (await res.json()) as { token?: string; message?: string };
+      if (!res.ok || !data.token) {
+        setAuthError(data.message || 'Gagal mengatur kata sandi admin.');
+        return;
+      }
+      setAdminReady(true);
+      setSetupPassword('');
+      setSetupConfirm('');
+      onSetAdminToken(data.token);
+      onNotify('Kata sandi admin berhasil dibuat. Panel Admin kini aktif.');
+    } catch {
+      setAuthError('Tidak dapat terhubung ke server.');
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function handleLoginSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthError('');
+    if (!loginPassword) {
+      setAuthError('Masukkan kata sandi admin.');
+      return;
+    }
+    setAuthBusy(true);
+    try {
+      const res = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: loginPassword }),
+      });
+      const data = (await res.json()) as { token?: string; message?: string };
+      if (!res.ok || !data.token) {
+        setAuthError(data.message || 'Kata sandi admin tidak sesuai.');
+        return;
+      }
+      setLoginPassword('');
+      onSetAdminToken(data.token);
+      onNotify('Berhasil masuk ke Panel Admin.');
+    } catch {
+      setAuthError('Tidak dapat terhubung ke server.');
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  function updateLesson(idx: number, patch: Partial<LessonDraft>) {
+    setLessons((prev) => prev.map((item, i) => (i === idx ? { ...item, ...patch } : item)));
+  }
+
+  function toggleLessonExpanded(idx: number) {
+    setExpandedLessons((prev) => {
+      const next = new Set(prev);
+      if (next.has(idx)) next.delete(idx);
+      else next.add(idx);
+      return next;
+    });
+  }
+
+  function addLessonDraft() {
+    if (lessons.length >= 50) return;
+    const inheritedModule = lessons[lessons.length - 1]?.module ?? '';
+    const nextIdx = lessons.length;
+    setLessons((prev) => [...prev, emptyLesson(inheritedModule)]);
+    setExpandedLessons((prev) => new Set(prev).add(nextIdx));
+  }
+
+  function removeLessonDraft(idx: number) {
+    setLessons((prev) => prev.filter((_, i) => i !== idx));
+    setExpandedLessons((prev) => {
+      const next = new Set<number>();
+      for (const i of prev) {
+        if (i < idx) next.add(i);
+        else if (i > idx) next.add(i - 1);
+      }
+      if (next.size === 0) next.add(0);
+      return next;
+    });
+  }
+
+  function moveLessonDraft(idx: number, dir: -1 | 1) {
+    const targetIdx = idx + dir;
+    if (targetIdx < 0 || targetIdx >= lessons.length) return;
+    setLessons((prev) => {
+      const copy = [...prev];
+      const [item] = copy.splice(idx, 1);
+      copy.splice(targetIdx, 0, item);
+      return copy;
+    });
+    setExpandedLessons((prev) => {
+      const next = new Set(prev);
+      const aOpen = prev.has(idx);
+      const bOpen = prev.has(targetIdx);
+      if (bOpen) next.add(idx);
+      else next.delete(idx);
+      if (aOpen) next.add(targetIdx);
+      else next.delete(targetIdx);
+      return next;
+    });
+  }
+
+  function handleConfirmNewCategory() {
+    const clean = newCategoryName.trim();
+    if (clean.length < 2 || clean.length > 50) {
+      setCourseError('Nama kategori baru harus 2–50 karakter.');
+      return;
+    }
+    setCourseError('');
+    const existing = availableCategories.find(
+      (cat) => cat.toLowerCase() === clean.toLowerCase()
+    );
+    const chosen = existing ?? clean;
+    if (!existing) {
+      setExtraCategories((prev) => [...prev, chosen]);
+    }
+    setCourseCategory(chosen);
+    setNewCategoryName('');
+    setAddingCategory(false);
+  }
+
+  function startEditCourse(course: CourseItem) {
+    setEditingCourseId(course.id);
+    setCourseTitle(course.title);
+    setCourseCategory(course.category);
+    setAddingCategory(false);
+    setNewCategoryName('');
+    setCourseLevel(course.level);
+    setCourseDesc(course.description);
+    setLessons(
+      course.lessons.length > 0
+        ? course.lessons.map((l) => ({
+            id: l.id,
+            title: l.title,
+            minutes: l.minutes,
+            module: l.module ?? '',
+            youtubeUrl: l.youtubeUrl ?? '',
+            paragraph1: l.paragraphs[0] ?? '',
+            paragraph2: l.paragraphs[1] ?? '',
+            exercise: l.exercise ?? '',
+          }))
+        : [emptyLesson()]
+    );
+    setExpandedLessons(new Set([0]));
+    setCourseError('');
+    setLastCreatedCourseId(null);
+    setWasEdited(false);
+    setAdminTab('course');
+    courseFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function cancelEditCourse() {
+    setEditingCourseId(null);
+    setCourseTitle('');
+    setCourseCategory('Desain');
+    setAddingCategory(false);
+    setNewCategoryName('');
+    setCourseLevel('Pemula');
+    setCourseDesc('');
+    setLessons([emptyLesson()]);
+    setExpandedLessons(new Set([0]));
+    setCourseError('');
+  }
+
+  async function handleSubmitCourse(e: React.FormEvent) {
+    e.preventDefault();
+    if (!adminToken) return;
+    setCourseError('');
+    setLastCreatedCourseId(null);
+
+    let effectiveCategory = courseCategory;
+    if (addingCategory) {
+      const clean = newCategoryName.trim();
+      if (clean.length < 2 || clean.length > 50) {
+        setCourseError('Nama kategori baru harus 2–50 karakter.');
+        return;
+      }
+      const existing = availableCategories.find(
+        (cat) => cat.toLowerCase() === clean.toLowerCase()
+      );
+      effectiveCategory = existing ?? clean;
+      if (!existing) {
+        setExtraCategories((prev) => [...prev, effectiveCategory]);
+      }
+      setCourseCategory(effectiveCategory);
+      setNewCategoryName('');
+      setAddingCategory(false);
+    }
+
+    const isEditing = Boolean(editingCourseId);
+    const endpoint = editingCourseId
+      ? `/api/admin/courses/${encodeURIComponent(editingCourseId)}`
+      : '/api/admin/courses';
+
+    setCourseBusy(true);
+    try {
+      const res = await fetch(endpoint, {
+        method: isEditing ? 'PUT' : 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({
+          title: courseTitle,
+          category: effectiveCategory,
+          level: courseLevel,
+          description: courseDesc,
+          lessons,
+        }),
+      });
+      const data = (await res.json()) as { course?: CourseItem; message?: string };
+      if (res.status === 401) {
+        onSetAdminToken(null);
+        setAuthError('Sesi admin berakhir. Silakan masuk kembali.');
+        return;
+      }
+      if (!res.ok || !data.course) {
+        setCourseError(data.message || 'Gagal menyimpan kursus.');
+        return;
+      }
+
+      await onRefreshCustomContent();
+      setEditingCourseId(null);
+      setCourseTitle('');
+      setCourseCategory('Desain');
+      setCourseLevel('Pemula');
+      setCourseDesc('');
+      setLessons([emptyLesson()]);
+      setExpandedLessons(new Set([0]));
+      setWasEdited(isEditing);
+      setLastCreatedCourseId(data.course.id);
+      onNotify(
+        isEditing
+          ? `Kursus "${data.course.title}" berhasil diperbarui.`
+          : `Kursus "${data.course.title}" berhasil ditambahkan ke Jelajahi Kelas.`
+      );
+    } catch {
+      setCourseError('Terjadi gangguan saat menyimpan kursus.');
+    } finally {
+      setCourseBusy(false);
+    }
+  }
+
+  async function handleDeleteCourse(courseId: string, title: string) {
+    if (!adminToken) return;
+    const res = await fetch(`/api/admin/courses/${encodeURIComponent(courseId)}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    if (res.status === 401) {
+      onSetAdminToken(null);
+      return;
+    }
+    if (res.ok) {
+      if (editingCourseId === courseId) {
+        cancelEditCourse();
+      }
+      await onRefreshCustomContent();
+      onNotify(`Kursus "${title}" dihapus.`);
+    }
+  }
+
+  async function handleCreateCatalogItem(e: React.FormEvent) {
+    e.preventDefault();
+    if (!adminToken) return;
+    setItemError('');
+    setLastCreatedSectionId(null);
+    setItemBusy(true);
+    try {
+      const res = await fetch('/api/admin/catalog', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({
+          sectionId,
+          subIndex,
+          title: itemTitle,
+          description: itemDesc,
+          url: itemUrl,
+        }),
+      });
+      const data = (await res.json()) as { item?: CatalogResourceItem; message?: string };
+      if (res.status === 401) {
+        onSetAdminToken(null);
+        setAuthError('Sesi admin berakhir. Silakan masuk kembali.');
+        return;
+      }
+      if (!res.ok || !data.item) {
+        setItemError(data.message || 'Gagal menambahkan item katalog.');
+        return;
+      }
+
+      await onRefreshCustomContent();
+      setItemTitle('');
+      setItemDesc('');
+      setItemUrl('');
+      setLastCreatedSectionId(data.item.sectionId);
+      onNotify(`"${data.item.title}" ditambahkan ke kategori ${data.item.sectionName}.`);
+    } catch {
+      setItemError('Terjadi gangguan saat menyimpan item.');
+    } finally {
+      setItemBusy(false);
+    }
+  }
+
+  async function handleDeleteCatalogItem(itemId: string, title: string) {
+    if (!adminToken) return;
+    const res = await fetch(`/api/admin/catalog/${encodeURIComponent(itemId)}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    if (res.status === 401) {
+      onSetAdminToken(null);
+      return;
+    }
+    if (res.ok) {
+      await onRefreshCustomContent();
+      onNotify(`Item "${title}" dihapus dari katalog.`);
+    }
+  }
+
+  const selectedSectionMeta =
+    CATALOG_SECTIONS.find((s) => s.id === sectionId) ?? CATALOG_SECTIONS[0];
+
+  if (statusLoading) {
+    return (
+      <section className="rounded-2xl border border-[#eae0d0] bg-white p-8 text-center text-sm text-[#6e5357]">
+        Memeriksa status Panel Admin...
+      </section>
+    );
+  }
+
+  if (!adminToken) {
+    return (
+      <section className="grid gap-6">
+        <div>
+          <p className="text-xs font-bold tracking-wide text-[#9a7414]">Manajemen Konten</p>
+          <h1 className="mt-1.5 text-3xl font-extrabold tracking-tight text-[#2d0a10] sm:text-4xl">
+            Panel Admin
+          </h1>
+          <p className="mt-2 max-w-xl text-sm text-[#6e5357]">
+            Kelola dan tambahkan kursus interaktif baru maupun tautan eCourse / produk digital sesuai kategorinya.
+          </p>
+        </div>
+
+        <div className="max-w-md rounded-2xl border border-[#eae0d0] bg-white p-6 shadow-xs">
+          <div className="grid h-11 w-11 place-items-center rounded-xl bg-[#f8ecee] text-[#6b1420] border border-[#e5ced2]">
+            <KeyRound className="h-5 w-5" />
+          </div>
+
+          {!adminReady ? (
+            <>
+              <h2 className="mt-4 text-xl font-extrabold text-[#2d0a10]">
+                Aktivasi Kata Sandi Admin
+              </h2>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#6e5357]">
+                Kata sandi admin belum diatur. Buat kata sandi pertamamu (minimal 8 karakter) untuk mengunci akses pengelola kursus.
+              </p>
+
+              <form onSubmit={handleSetupSubmit} className="mt-5 grid gap-3.5">
+                <label className="grid gap-1.5 text-xs font-semibold text-[#2d0a10]">
+                  Kata sandi admin baru
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    value={setupPassword}
+                    onChange={(e) => setSetupPassword(e.target.value)}
+                    placeholder="Minimal 8 karakter"
+                    className="h-11 rounded-lg border border-[#dfd2bd] px-3 text-sm focus:border-[#6b1420] focus:outline-none"
+                  />
+                </label>
+
+                <label className="grid gap-1.5 text-xs font-semibold text-[#2d0a10]">
+                  Ulangi kata sandi admin
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    value={setupConfirm}
+                    onChange={(e) => setSetupConfirm(e.target.value)}
+                    placeholder="Ketik ulang kata sandi"
+                    className="h-11 rounded-lg border border-[#dfd2bd] px-3 text-sm focus:border-[#6b1420] focus:outline-none"
+                  />
+                </label>
+
+                {authError && (
+                  <p role="alert" className="rounded-lg bg-[#fff0f2] px-3 py-2 text-xs font-medium text-[#932e4c]">
+                    {authError}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={authBusy}
+                  className="inline-flex h-11 items-center justify-center rounded-lg bg-[#6b1420] px-4 text-xs font-bold text-white shadow-xs hover:bg-[#510d16] disabled:opacity-60"
+                >
+                  {authBusy ? 'Menyimpan...' : 'Simpan & Buka Panel Admin'}
+                </button>
+              </form>
+            </>
+          ) : (
+            <>
+              <h2 className="mt-4 text-xl font-extrabold text-[#2d0a10]">
+                Masuk sebagai Admin
+              </h2>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#6e5357]">
+                Masukkan kata sandi admin untuk menambah kursus, pelajaran, atau item kategori baru.
+              </p>
+
+              <form onSubmit={handleLoginSubmit} className="mt-5 grid gap-3.5">
+                <label className="grid gap-1.5 text-xs font-semibold text-[#2d0a10]">
+                  Kata sandi admin
+                  <input
+                    type="password"
+                    required
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    placeholder="Masukkan kata sandi admin"
+                    className="h-11 rounded-lg border border-[#dfd2bd] px-3 text-sm focus:border-[#6b1420] focus:outline-none"
+                  />
+                </label>
+
+                {authError && (
+                  <p role="alert" className="rounded-lg bg-[#fff0f2] px-3 py-2 text-xs font-medium text-[#932e4c]">
+                    {authError}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={authBusy}
+                  className="inline-flex h-11 items-center justify-center rounded-lg bg-[#6b1420] px-4 text-xs font-bold text-white shadow-xs hover:bg-[#510d16] disabled:opacity-60"
+                >
+                  {authBusy ? 'Memverifikasi...' : 'Buka Panel Admin'}
+                </button>
+              </form>
+            </>
+          )}
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="grid gap-7">
+      {/* Header */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[#246047]">
+            <ShieldCheck className="h-4 w-4" />
+            Sesi Admin Aktif
+          </p>
+          <h1 className="mt-1.5 text-3xl font-extrabold tracking-tight text-[#2d0a10] sm:text-4xl">
+            Kelola Kursus & Katalog
+          </h1>
+          <p className="mt-1.5 text-sm text-[#6e5357]">
+            Tambahkan kursus interaktif lengkap dengan materi pelajaran, atau tambahkan eCourse & aset baru ke kategori Produk Digital.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            onSetAdminToken(null);
+            onNotify('Sesi admin ditutup.');
+          }}
+          className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#eae0d0] bg-white px-4 text-xs font-bold text-[#6e5357] hover:border-[#f0c7d0] hover:bg-[#fff0f2] hover:text-[#932e4c] whitespace-nowrap shrink-0"
+        >
+          <LogOut className="h-4 w-4" />
+          Keluar Admin
+        </button>
+      </div>
+
+      {/* Mode Tabs */}
+      <div
+        role="tablist"
+        aria-label="Jenis input admin"
+        className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#eae0d0] bg-white p-1.5 w-fit"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={adminTab === 'course'}
+          onClick={() => setAdminTab('course')}
+          className={`inline-flex h-10 items-center gap-2 rounded-lg px-4 text-xs font-bold transition-colors whitespace-nowrap ${
+            adminTab === 'course'
+              ? 'bg-[#6b1420] text-white'
+              : 'text-[#6e5357] hover:bg-[#fbf8f3]'
+          }`}
+        >
+          <BookPlus className="h-4 w-4" />
+          Input Kursus Interaktif ({customCourses.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={adminTab === 'ecourse'}
+          onClick={() => setAdminTab('ecourse')}
+          className={`inline-flex h-10 items-center gap-2 rounded-lg px-4 text-xs font-bold transition-colors whitespace-nowrap ${
+            adminTab === 'ecourse'
+              ? 'bg-[#6b1420] text-white'
+              : 'text-[#6e5357] hover:bg-[#fbf8f3]'
+          }`}
+        >
+          <FolderPlus className="h-4 w-4" />
+          Input Produk ({customCatalogItems.length})
+        </button>
+      </div>
+
+      {/* TAB 1: Interactive Course Input */}
+      {adminTab === 'course' ? (
+        <div className="grid gap-8 lg:grid-cols-[1.35fr_0.9fr] lg:items-start">
+          <form
+            ref={courseFormRef}
+            onSubmit={handleSubmitCourse}
+            className="scroll-mt-24 grid gap-5 rounded-2xl border border-[#eae0d0] bg-white p-6"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-extrabold text-[#2d0a10]">
+                  {editingCourseId
+                    ? 'Edit Kursus'
+                    : 'Tambah Kursus Baru (Jelajahi Kelas)'}
+                </h2>
+                <p className="mt-1 text-xs text-[#6e5357]">
+                  {editingCourseId
+                    ? 'Perbarui judul, kategori, materi pelajaran, atau tautan YouTube kursus terpilih.'
+                    : 'Kursus yang disimpan langsung tampil di menu Jelajahi Kelas lengkap dengan pembaca materi dan pelacak progres.'}
+                </p>
+              </div>
+              {editingCourseId && (
+                <button
+                  type="button"
+                  onClick={cancelEditCourse}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#eae0d0] bg-[#fbf8f3] px-3 text-xs font-bold text-[#6e5357] hover:border-[#d6be90] hover:text-[#6b1420] whitespace-nowrap shrink-0"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  Batal edit
+                </button>
+              )}
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="grid gap-1.5 text-xs font-semibold text-[#2d0a10] sm:col-span-2">
+                Judul kursus
+                <input
+                  type="text"
+                  required
+                  minLength={3}
+                  maxLength={120}
+                  value={courseTitle}
+                  onChange={(e) => setCourseTitle(e.target.value)}
+                  placeholder="Contoh: Strategi Konten Instagram untuk Kreator"
+                  className="h-11 rounded-lg border border-[#dfd2bd] px-3 text-sm focus:border-[#6b1420] focus:outline-none"
+                />
+              </label>
+
+              <div className="grid gap-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="course-category-input"
+                    className="text-xs font-semibold text-[#2d0a10]"
+                  >
+                    Kategori
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCourseError('');
+                      setAddingCategory((prev) => !prev);
+                      setNewCategoryName('');
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[#6b1420] hover:underline"
+                  >
+                    {addingCategory ? 'Pilih dari daftar' : '+ Tambah kategori'}
+                  </button>
+                </div>
+
+                {addingCategory ? (
+                  <div className="flex items-center gap-2">
+                    <input
+                      id="course-category-input"
+                      type="text"
+                      minLength={2}
+                      maxLength={50}
+                      value={newCategoryName}
+                      onChange={(e) => setNewCategoryName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleConfirmNewCategory();
+                        }
+                      }}
+                      placeholder="Nama kategori baru"
+                      className="h-11 min-w-0 flex-1 rounded-lg border border-[#dfd2bd] px-3 text-sm focus:border-[#6b1420] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleConfirmNewCategory}
+                      className="inline-flex h-11 items-center rounded-lg bg-[#6b1420] px-3.5 text-xs font-bold text-white hover:bg-[#510d16] whitespace-nowrap shrink-0"
+                    >
+                      Pakai
+                    </button>
+                  </div>
+                ) : (
+                  <select
+                    id="course-category-input"
+                    value={courseCategory}
+                    onChange={(e) => {
+                      if (e.target.value === '__new__') {
+                        setCourseError('');
+                        setAddingCategory(true);
+                        setNewCategoryName('');
+                      } else {
+                        setCourseCategory(e.target.value);
+                      }
+                    }}
+                    className="h-11 rounded-lg border border-[#dfd2bd] bg-white px-3 text-sm focus:border-[#6b1420] focus:outline-none"
+                  >
+                    {availableCategories.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                    <option value="__new__">+ Tambah kategori baru...</option>
+                  </select>
+                )}
+              </div>
+
+              <label className="grid gap-1.5 text-xs font-semibold text-[#2d0a10]">
+                Tingkat
+                <select
+                  value={courseLevel}
+                  onChange={(e) => setCourseLevel(e.target.value)}
+                  className="h-11 rounded-lg border border-[#dfd2bd] bg-white px-3 text-sm focus:border-[#6b1420] focus:outline-none"
+                >
+                  <option value="Pemula">Pemula</option>
+                  <option value="Menengah">Menengah</option>
+                  <option value="Lanjutan">Lanjutan</option>
+                </select>
+              </label>
+
+              <label className="grid gap-1.5 text-xs font-semibold text-[#2d0a10] sm:col-span-2">
+                Deskripsi singkat
+                <textarea
+                  required
+                  minLength={10}
+                  maxLength={300}
+                  rows={2}
+                  value={courseDesc}
+                  onChange={(e) => setCourseDesc(e.target.value)}
+                  placeholder="Ringkas manfaat utama kursus ini dalam 1–2 kalimat."
+                  className="rounded-lg border border-[#dfd2bd] p-3 text-sm focus:border-[#6b1420] focus:outline-none"
+                />
+              </label>
+            </div>
+
+            {/* Lessons builder */}
+            <div className="grid gap-3 border-t border-[#eae0d0] pt-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-extrabold text-[#2d0a10]">
+                    Daftar Materi / Pelajaran ({lessons.length}/50)
+                  </h3>
+                  <p className="text-[11px] text-[#6e5357]">
+                    Semua materi di bawah ini tergabung dalam kursus di atas. Kamu juga bisa mengelompokkannya per Bab/Modul.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {lessons.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (expandedLessons.size === lessons.length) {
+                          setExpandedLessons(new Set());
+                        } else {
+                          setExpandedLessons(new Set(lessons.map((_, i) => i)));
+                        }
+                      }}
+                      className="inline-flex h-9 items-center rounded-lg border border-[#eae0d0] bg-white px-2.5 text-[11px] font-bold text-[#6e5357] hover:bg-[#fbf8f3] whitespace-nowrap"
+                    >
+                      {expandedLessons.size === lessons.length ? 'Ringkas semua' : 'Buka semua'}
+                    </button>
+                  )}
+                  {lessons.length < 50 && (
+                    <button
+                      type="button"
+                      onClick={addLessonDraft}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#e3cc98] bg-[#fbf3e2] px-3 text-xs font-bold text-[#6b1420] hover:bg-[#f6ebc8] whitespace-nowrap"
+                    >
+                      <Plus className="h-3.5 w-3.5 text-[#9a7414]" />
+                      Tambah materi
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <datalist id="course-module-options">
+                {lessonModuleSuggestions.map((mod) => (
+                  <option key={mod} value={mod} />
+                ))}
+              </datalist>
+
+              {lessons.map((lesson, idx) => {
+                const isExpanded = expandedLessons.has(idx);
+                return (
+                  <div
+                    key={idx}
+                    className="rounded-xl border border-[#eae0d0] bg-[#fbf8f3] overflow-hidden"
+                  >
+                    <div className="flex items-center justify-between gap-2 px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={() => toggleLessonExpanded(idx)}
+                        aria-expanded={isExpanded}
+                        className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                      >
+                        <span className="font-mono-code rounded bg-[#f8ecee] px-2 py-0.5 text-[11px] font-bold text-[#6b1420] shrink-0">
+                          {String(idx + 1).padStart(2, '0')}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-xs font-extrabold text-[#2d0a10]">
+                            {lesson.title.trim() || `Materi ke-${idx + 1}`}
+                          </span>
+                          <span className="block truncate text-[11px] text-[#6e5357]">
+                            {lesson.module.trim() ? `${lesson.module.trim()} · ` : ''}
+                            {lesson.minutes} menit
+                            {lesson.youtubeUrl.trim() ? ' · Video' : ''}
+                          </span>
+                        </span>
+                        {isExpanded ? (
+                          <ChevronUp className="h-4 w-4 shrink-0 text-[#6e5357]" />
+                        ) : (
+                          <ChevronDown className="h-4 w-4 shrink-0 text-[#6e5357]" />
+                        )}
+                      </button>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        {lessons.length > 1 && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() => moveLessonDraft(idx, -1)}
+                              aria-label={`Pindah materi ${idx + 1} ke atas`}
+                              className="inline-grid h-7 w-7 place-items-center rounded border border-[#eae0d0] bg-white text-[#6e5357] hover:text-[#2d0a10] disabled:opacity-35"
+                            >
+                              <ChevronUp className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === lessons.length - 1}
+                              onClick={() => moveLessonDraft(idx, 1)}
+                              aria-label={`Pindah materi ${idx + 1} ke bawah`}
+                              className="inline-grid h-7 w-7 place-items-center rounded border border-[#eae0d0] bg-white text-[#6e5357] hover:text-[#2d0a10] disabled:opacity-35"
+                            >
+                              <ChevronDown className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => removeLessonDraft(idx)}
+                              aria-label={`Hapus materi ${idx + 1}`}
+                              className="inline-grid h-7 w-7 place-items-center rounded border border-[#eae0d0] bg-white text-[#932e4c] hover:bg-[#fff0f2]"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    {isExpanded && (
+                      <div className="grid gap-3 border-t border-[#eae0d0] p-4">
+                        <div className="grid gap-3 sm:grid-cols-[1fr_110px]">
+                          <input
+                            type="text"
+                            required
+                            value={lesson.title}
+                            onChange={(e) => updateLesson(idx, { title: e.target.value })}
+                            placeholder="Judul pelajaran (mis. Pengenalan HTML & Struktur)"
+                            className="h-10 rounded-lg border border-[#dfd2bd] bg-white px-3 text-sm focus:border-[#6b1420] focus:outline-none"
+                          />
+                          <input
+                            type="number"
+                            required
+                            min={1}
+                            max={180}
+                            value={lesson.minutes}
+                            onChange={(e) =>
+                              updateLesson(idx, { minutes: Number(e.target.value) || 5 })
+                            }
+                            aria-label="Durasi menit"
+                            className="h-10 rounded-lg border border-[#dfd2bd] bg-white px-3 text-sm tabular-nums focus:border-[#6b1420] focus:outline-none"
+                          />
+                        </div>
+
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div className="grid gap-1">
+                            <label className="text-[11px] font-semibold text-[#6e5357]">
+                              Kelompok / Bab (opsional)
+                            </label>
+                            <input
+                              type="text"
+                              list="course-module-options"
+                              maxLength={60}
+                              value={lesson.module}
+                              onChange={(e) => updateLesson(idx, { module: e.target.value })}
+                              placeholder="Contoh: Bab 1 · Dasar Website"
+                              className="h-10 rounded-lg border border-[#dfd2bd] bg-white px-3 text-sm focus:border-[#6b1420] focus:outline-none"
+                            />
+                          </div>
+
+                          <div className="grid gap-1">
+                            <label className="text-[11px] font-semibold text-[#6e5357]">
+                              Link YouTube materi (opsional)
+                            </label>
+                            <input
+                              type="url"
+                              value={lesson.youtubeUrl}
+                              onChange={(e) => updateLesson(idx, { youtubeUrl: e.target.value })}
+                              placeholder="https://www.youtube.com/watch?v=..."
+                              className="h-10 rounded-lg border border-[#dfd2bd] bg-white px-3 text-sm focus:border-[#6b1420] focus:outline-none"
+                            />
+                          </div>
+                        </div>
+
+                        <textarea
+                          required={!lesson.youtubeUrl.trim()}
+                          rows={2}
+                          value={lesson.paragraph1}
+                          onChange={(e) => updateLesson(idx, { paragraph1: e.target.value })}
+                          placeholder="Materi / ringkasan utama (wajib jika tanpa link YouTube)"
+                          className="rounded-lg border border-[#dfd2bd] bg-white p-2.5 text-sm focus:border-[#6b1420] focus:outline-none"
+                        />
+
+                        <textarea
+                          rows={2}
+                          value={lesson.paragraph2}
+                          onChange={(e) => updateLesson(idx, { paragraph2: e.target.value })}
+                          placeholder="Paragraf materi lanjutan / catatan praktik (opsional)"
+                          className="rounded-lg border border-[#dfd2bd] bg-white p-2.5 text-sm focus:border-[#6b1420] focus:outline-none"
+                        />
+
+                        <input
+                          type="text"
+                          value={lesson.exercise}
+                          onChange={(e) => updateLesson(idx, { exercise: e.target.value })}
+                          placeholder="Latihan singkat untuk pembaca (opsional)"
+                          className="h-10 rounded-lg border border-[#dfd2bd] bg-white px-3 text-sm focus:border-[#6b1420] focus:outline-none"
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+
+              {lessons.length < 50 && (
+                <button
+                  type="button"
+                  onClick={addLessonDraft}
+                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#d6be90] bg-[#fbf8f3] text-xs font-bold text-[#6b1420] hover:border-[#6b1420] hover:bg-[#f8ecee]"
+                >
+                  <Plus className="h-4 w-4 text-[#9a7414]" />
+                  Tambah materi ke-{lessons.length + 1}
+                </button>
+              )}
+            </div>
+
+            {courseError && (
+              <p role="alert" className="rounded-lg bg-[#fff0f2] px-3 py-2 text-xs font-medium text-[#932e4c]">
+                {courseError}
+              </p>
+            )}
+
+            {lastCreatedCourseId && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#eaf6ee] px-4 py-3 text-xs font-bold text-[#246047]">
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4" />
+                  {wasEdited ? 'Perubahan kursus berhasil disimpan!' : 'Kursus berhasil disimpan!'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onOpenCourse(lastCreatedCourseId)}
+                  className="inline-flex items-center gap-1 underline"
+                >
+                  Lihat di Jelajahi Kelas
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="submit"
+                disabled={courseBusy}
+                className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-[#6b1420] px-5 text-xs font-bold text-white shadow-xs hover:bg-[#510d16] disabled:opacity-60 whitespace-nowrap"
+              >
+                <BookPlus className="h-4 w-4" />
+                {courseBusy
+                  ? 'Menyimpan...'
+                  : editingCourseId
+                    ? 'Simpan Perubahan Kursus'
+                    : 'Simpan & Terbitkan Kursus'}
+              </button>
+              {editingCourseId && (
+                <button
+                  type="button"
+                  onClick={cancelEditCourse}
+                  className="inline-flex h-11 items-center justify-center rounded-lg border border-[#eae0d0] bg-white px-4 text-xs font-bold text-[#6e5357] hover:bg-[#fbf8f3] whitespace-nowrap"
+                >
+                  Batal
+                </button>
+              )}
+            </div>
+          </form>
+
+          {/* List of Admin-Created Interactive Courses */}
+          <div className="grid gap-3 rounded-2xl border border-[#eae0d0] bg-white p-5">
+            <h3 className="text-base font-extrabold text-[#2d0a10]">
+              Daftar Kursus ({customCourses.length})
+            </h3>
+            {customCourses.length === 0 ? (
+              <p className="text-xs leading-relaxed text-[#6e5357]">
+                Belum ada kursus yang diinput. Kursus yang kamu tambahkan lewat formulir di samping akan langsung muncul di sini dan di halaman Jelajahi Kelas.
+              </p>
+            ) : (
+              <div className="grid gap-2.5">
+                {customCourses.map((course) => {
+                  const isBeingEdited = editingCourseId === course.id;
+                  return (
+                    <div
+                      key={course.id}
+                      className={`flex items-start justify-between gap-3 rounded-xl border p-3.5 transition-colors ${
+                        isBeingEdited
+                          ? 'border-[#6b1420] bg-[#f8ecee]'
+                          : 'border-[#eae0d0] bg-[#fbf8f3]'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-bold text-[#9a7414]">
+                          {course.category} · {course.lessons.length} pelajaran
+                        </p>
+                        <p className="mt-0.5 truncate text-sm font-extrabold text-[#2d0a10]">
+                          {course.title}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => onOpenCourse(course.id)}
+                          className="inline-flex h-8 items-center rounded-lg border border-[#eae0d0] bg-white px-2.5 text-xs font-bold text-[#6b1420] hover:bg-[#f8ecee]"
+                        >
+                          Buka
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => startEditCourse(course)}
+                          aria-label={`Edit ${course.title}`}
+                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#e3cc98] bg-[#fbf3e2] px-2.5 text-xs font-bold text-[#6b1420] hover:bg-[#f6ebc8]"
+                        >
+                          <Pencil className="h-3 w-3" />
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCourse(course.id, course.title)}
+                          aria-label={`Hapus ${course.title}`}
+                          className="inline-grid h-8 w-8 place-items-center rounded-lg border border-[#eae0d0] bg-white text-[#932e4c] hover:bg-[#fff0f2]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        /* TAB 2: Categorized eCourse / Digital Catalog Item Input */
+        <div className="grid gap-8 lg:grid-cols-[1.2fr_0.9fr] lg:items-start">
+          <form
+            onSubmit={handleCreateCatalogItem}
+            className="grid gap-4 rounded-2xl border border-[#eae0d0] bg-white p-6"
+          >
+            <div>
+              <h2 className="text-lg font-extrabold text-[#2d0a10]">
+                Tambah eCourse / Item Produk Digital
+              </h2>
+              <p className="mt-1 text-xs text-[#6e5357]">
+                Cocok untuk menambahkan tautan eCourse (Google Drive, Notion, halaman kelas), web tools, eBook, atau aset desain ke kategori tertentu.
+              </p>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="grid gap-1.5 text-xs font-semibold text-[#2d0a10]">
+                Kategori utama
+                <select
+                  value={sectionId}
+                  onChange={(e) => {
+                    setSectionId(e.target.value);
+                    setSubIndex(0);
+                  }}
+                  className="h-11 rounded-lg border border-[#dfd2bd] bg-white px-3 text-sm focus:border-[#6b1420] focus:outline-none"
+                >
+                  {CATALOG_SECTIONS.map((sec) => (
+                    <option key={sec.id} value={sec.id}>
+                      {sec.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="grid gap-1.5 text-xs font-semibold text-[#2d0a10]">
+                Sub-kategori
+                <select
+                  value={subIndex}
+                  onChange={(e) => setSubIndex(Number(e.target.value))}
+                  className="h-11 rounded-lg border border-[#dfd2bd] bg-white px-3 text-sm focus:border-[#6b1420] focus:outline-none"
+                >
+                  {selectedSectionMeta.subs.map((sub, idx) => (
+                    <option key={sub} value={idx}>
+                      {sub}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            <label className="grid gap-1.5 text-xs font-semibold text-[#2d0a10]">
+              Judul item / eCourse
+              <input
+                type="text"
+                required
+                minLength={3}
+                maxLength={140}
+                value={itemTitle}
+                onChange={(e) => setItemTitle(e.target.value)}
+                placeholder="Contoh: Meta Ads Mastery 2026"
+                className="h-11 rounded-lg border border-[#dfd2bd] px-3 text-sm focus:border-[#6b1420] focus:outline-none"
+              />
+            </label>
+
+            <label className="grid gap-1.5 text-xs font-semibold text-[#2d0a10]">
+              Deskripsi singkat
+              <textarea
+                required
+                minLength={10}
+                maxLength={350}
+                rows={3}
+                value={itemDesc}
+                onChange={(e) => setItemDesc(e.target.value)}
+                placeholder="Jelaskan isi materi, format folder, atau kegunaan produk ini."
+                className="rounded-lg border border-[#dfd2bd] p-3 text-sm focus:border-[#6b1420] focus:outline-none"
+              />
+            </label>
+
+            <label className="grid gap-1.5 text-xs font-semibold text-[#2d0a10]">
+              Tautan sumber (URL https://)
+              <input
+                type="url"
+                required
+                value={itemUrl}
+                onChange={(e) => setItemUrl(e.target.value)}
+                placeholder="https://drive.google.com/drive/folders/..."
+                className="h-11 rounded-lg border border-[#dfd2bd] px-3 text-sm focus:border-[#6b1420] focus:outline-none"
+              />
+            </label>
+
+            {itemError && (
+              <p role="alert" className="rounded-lg bg-[#fff0f2] px-3 py-2 text-xs font-medium text-[#932e4c]">
+                {itemError}
+              </p>
+            )}
+
+            {lastCreatedSectionId && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#eaf6ee] px-4 py-3 text-xs font-bold text-[#246047]">
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4" />
+                  Item ditambahkan ke kategori!
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onOpenCatalogSection(lastCreatedSectionId)}
+                  className="inline-flex items-center gap-1 underline"
+                >
+                  Lihat di Produk Digital
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={itemBusy}
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#6b1420] px-5 text-xs font-bold text-white shadow-xs hover:bg-[#510d16] disabled:opacity-60"
+            >
+              <FolderPlus className="h-4 w-4" />
+              {itemBusy ? 'Menyimpan item...' : 'Tambahkan ke Kategori'}
+            </button>
+          </form>
+
+          {/* List of Admin-Created Catalog Items */}
+          <div className="grid gap-3 rounded-2xl border border-[#eae0d0] bg-white p-5">
+            <h3 className="text-base font-extrabold text-[#2d0a10]">
+              Item Tambahan Admin ({customCatalogItems.length})
+            </h3>
+            {customCatalogItems.length === 0 ? (
+              <p className="text-xs leading-relaxed text-[#6e5357]">
+                Belum ada item katalog tambahan. Setiap item yang kamu input akan langsung muncul di kategori terkait pada menu Produk Digital.
+              </p>
+            ) : (
+              <div className="grid gap-2.5">
+                {customCatalogItems.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-start justify-between gap-3 rounded-xl border border-[#eae0d0] bg-[#fbf8f3] p-3.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-bold text-[#9a7414]">
+                        {item.sectionName} · {item.subName}
+                      </p>
+                      <p className="mt-0.5 truncate text-sm font-extrabold text-[#2d0a10]">
+                        {item.title}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <a
+                        href={getSafeHref(item.url)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Buka ${item.title}`}
+                        className="inline-grid h-8 w-8 place-items-center rounded-lg border border-[#eae0d0] bg-white text-[#6b1420] hover:bg-[#f8ecee]"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteCatalogItem(item.id, item.title)}
+                        aria-label={`Hapus ${item.title}`}
+                        className="inline-grid h-8 w-8 place-items-center rounded-lg border border-[#eae0d0] bg-white text-[#932e4c] hover:bg-[#fff0f2]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
