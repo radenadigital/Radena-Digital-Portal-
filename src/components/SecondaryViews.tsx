@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowRight,
   Camera,
   Check,
@@ -960,3 +961,108 @@ export function HelpView() {
     </section>
   );
 }
+
+const DISCLAIMER_ITEMS: Array<{ number: string; title: string; body: string }> = [
+  {
+    number: '01.',
+    title: 'Bukan jaminan kesuksesan.',
+    body: 'Semua materi dan produk di Mesin Digital (kelas, eCourse, tools, eBook, template, direktori AI, dan aset digital) hanyalah alat bantu belajar dan kerja. Tidak ada satu pun produk yang menjamin kesuksesan, penghasilan, atau hasil tertentu. Berhasil atau tidaknya kembali kepada usaha, konsistensi, strategi, dan keputusan masing-masing pengguna.',
+  },
+  {
+    number: '02.',
+    title: 'Asal produk beragam.',
+    body: 'Sebagian produk di portal ini adalah hasil kreasi kami sendiri, dan sebagian lainnya merupakan produk kurasi maupun pembelian lisensi dari pihak ketiga. Hak cipta dan ketentuan penggunaan tetap mengikuti masing-masing pemilik aslinya.',
+  },
+  {
+    number: '03.',
+    title: 'Sebagian besar produk berasal dari tautan luar.',
+    body: 'Banyak materi dan aset di sini disimpan atau dikelola di situs dan layanan pihak lain (seperti Google Drive, Notion, YouTube, dan platform eksternal lainnya), sehingga ketersediaannya tidak sepenuhnya berada di bawah kendali kami.',
+  },
+  {
+    number: '04.',
+    title: 'Tautan bisa rusak atau hilang.',
+    body: 'Jika sewaktu-waktu ada tautan yang mati (broken link), hilang, dipindahkan, dibatasi aksesnya, atau dihapus oleh pemilik layanan asalnya, hal tersebut berada di luar kendali kami. Mohon dimaklumi dan silakan laporkan melalui menu Bantuan bila menemukannya.',
+  },
+  {
+    number: '05.',
+    title: 'Penyalahgunaan adalah tanggung jawab pengguna.',
+    body: 'Segala bentuk penyalahgunaan produk, alat, maupun materi yang tersedia di portal ini bukan merupakan tanggung jawab Mesin Digital, melainkan sepenuhnya menjadi tanggung jawab pengguna.',
+  },
+  {
+    number: '06.',
+    title: 'Gunakan dengan bijak.',
+    body: 'Gunakan seluruh produk sesuai aturan hukum yang berlaku, termasuk menghormati hak cipta, batas penggunaan pribadi/komersial, serta ketentuan lisensi dari masing-masing pemilik produk.',
+  },
+  {
+    number: '07.',
+    title: 'Ketentuan akun Gratis & Full Akses.',
+    body: 'Pendaftaran gratis hanya membuka E-Course KELAS EDITING TIKTOK serta 3 kategori Produk Digital (Portofolio, Video & Referensi, dan Direktori AI). Akses penuh seluruh kelas dan 9 kategori hanya aktif untuk anggota berbayar yang masuk menggunakan email Google terdaftar saat pembelian.',
+  },
+  {
+    number: '08.',
+    title: 'Pembaruan katalog & materi berkala.',
+    body: 'Daftar kelas, materi pelajaran, direktori AI, dan item katalog dapat ditambah, diperbarui, atau disesuaikan sewaktu-waktu oleh pengelola untuk menjaga kualitas serta relevansi portal.',
+  },
+];
+
+export function DisclaimerView({
+  onNavigateHelp,
+}: {
+  onNavigateHelp?: () => void;
+}) {
+  return (
+    <section className="grid gap-6">
+      <div className="border-b border-[#eae0d0] pb-5">
+        <p className="text-xs font-bold tracking-wide text-[#9a7414]">
+          Penafian &amp; Ketentuan Penggunaan
+        </p>
+        <h1 className="mt-1.5 flex items-center gap-2.5 text-3xl font-extrabold tracking-tight text-[#2d0a10] sm:text-4xl">
+          <AlertTriangle className="h-7 w-7 shrink-0 text-[#d97706]" aria-hidden="true" />
+          <span>Disclaimer (Penafian)</span>
+        </h1>
+        <p className="mt-2 text-sm text-[#6e5357]">
+          Mohon dibaca sebentar ya, supaya kita sama-sama paham sebelum menggunakan materi dan produk di Mesin Digital.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        {DISCLAIMER_ITEMS.map((item) => (
+          <article
+            key={item.number}
+            className="flex flex-col rounded-2xl border border-[#eae0d0] bg-white p-6"
+          >
+            <h2 className="flex items-baseline gap-2 text-base font-extrabold tracking-tight text-[#2d0a10]">
+              <span className="font-mono-code text-xs font-bold text-[#9a7414] tabular-nums shrink-0">
+                {item.number}
+              </span>
+              <span>{item.title}</span>
+            </h2>
+            <p className="mt-2.5 text-sm leading-relaxed text-[#6e5357]">{item.body}</p>
+          </article>
+        ))}
+      </div>
+
+      {onNavigateHelp && (
+        <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#e3cc98] bg-[#fbf3e2] p-5 sm:flex-row sm:items-center">
+          <div>
+            <p className="text-sm font-extrabold text-[#2d0a10]">
+              Ada pertanyaan atau menemukan tautan bermasalah?
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-[#6e5357]">
+              Cek panduan penggunaan, info aktivasi Full Akses, dan pertanyaan umum di Pusat Bantuan.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onNavigateHelp}
+            className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#e3cc98] bg-white px-4 text-xs font-extrabold text-[#6b1420] transition-colors hover:bg-[#f6ebc8] whitespace-nowrap shrink-0"
+          >
+            Buka Pusat Bantuan
+            <ArrowRight className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+

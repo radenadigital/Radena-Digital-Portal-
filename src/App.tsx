@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, signOut, type User as FirebaseUser } from 'firebase/auth';
 import {
+  AlertTriangle,
   ArrowRight,
   BookOpen,
   ChevronDown,
@@ -29,7 +30,12 @@ import { AuthModal, type AuthMode, type MemberUser } from './components/AuthModa
 import { CatalogItemModal } from './components/CatalogItemModal';
 import { CoursesView, lessonKey } from './components/CoursesView';
 import { ProductsView, type SelectedProductSection } from './components/ProductsView';
-import { AccountView, HelpView, MyLearningView } from './components/SecondaryViews';
+import {
+  AccountView,
+  DisclaimerView,
+  HelpView,
+  MyLearningView,
+} from './components/SecondaryViews';
 import {
   CATALOG_ITEMS,
   CATALOG_SECTIONS,
@@ -55,7 +61,14 @@ import {
   type MemberProfile,
 } from './utils/profile';
 
-type NavTab = 'products' | 'explore' | 'learning' | 'account' | 'help' | 'admin';
+type NavTab =
+  | 'products'
+  | 'explore'
+  | 'learning'
+  | 'account'
+  | 'help'
+  | 'disclaimer'
+  | 'admin';
 
 const PATH_BY_TAB: Record<NavTab, string> = {
   products: '/produk-digital',
@@ -63,6 +76,7 @@ const PATH_BY_TAB: Record<NavTab, string> = {
   learning: '/pembelajaran-saya',
   account: '/akun-saya',
   help: '/bantuan',
+  disclaimer: '/disclaimer',
   admin: '/admin',
 };
 
@@ -72,6 +86,7 @@ function getInitialTab(): NavTab {
   if (path === '/pembelajaran-saya') return 'learning';
   if (path === '/akun-saya') return 'account';
   if (path === '/bantuan') return 'help';
+  if (path === '/disclaimer') return 'disclaimer';
   if (path === '/admin') return 'admin';
   return 'products';
 }
@@ -522,9 +537,11 @@ export default function App() {
           ? 'Pembelajaran Saya'
           : activeTab === 'account'
             ? 'Akun Saya'
-            : activeTab === 'admin'
-              ? 'Panel Admin'
-              : 'Bantuan';
+            : activeTab === 'disclaimer'
+              ? 'Disclaimer'
+              : activeTab === 'admin'
+                ? 'Panel Admin'
+                : 'Bantuan';
 
   const isProductsContext = activeTab === 'products';
   const searchValue = isProductsContext ? productQuery : courseQuery;
@@ -563,6 +580,7 @@ export default function App() {
   const secondaryNav: Array<{ id: NavTab; label: string; icon: typeof User }> = [
     { id: 'account', label: 'Akun Saya', icon: User },
     { id: 'help', label: 'Bantuan', icon: HelpCircle },
+    { id: 'disclaimer', label: 'Disclaimer', icon: AlertTriangle },
     ...(isFirebaseAdmin
       ? [{ id: 'admin' as const, label: 'Panel Admin', icon: ShieldCheck }]
       : []),
@@ -1050,6 +1068,10 @@ export default function App() {
           )}
 
           {activeTab === 'help' && <HelpView />}
+
+          {activeTab === 'disclaimer' && (
+            <DisclaimerView onNavigateHelp={() => navigateTo('help')} />
+          )}
 
           {activeTab === 'admin' && (
             <AdminView
