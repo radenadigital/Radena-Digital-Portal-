@@ -4,6 +4,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+import { onAuthStateChanged, signOut, type User as FirebaseUser } from 'firebase/auth';
 import {
   ArrowRight,
   BookOpen,
@@ -33,6 +34,13 @@ import {
   type CatalogResourceItem,
   type CourseItem,
 } from './data/catalog';
+import { auth, checkIsAdminUser } from './firebase';
+import {
+  fetchFirestoreCatalogItems,
+  fetchFirestoreCourses,
+  loadCloudUserAccount,
+  syncCloudUserAccount,
+} from './utils/firebaseContent';
 import {
   DEFAULT_MEMBER_PROFILE,
   loadMemberProfile,
@@ -92,20 +100,20 @@ export default function App() {
   });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const [adminToken, setAdminToken] = useState<string | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
+  const [isFirebaseAdmin, setIsFirebaseAdmin] = useState(false);
   const [customCourses, setCustomCourses] = useState<CourseItem[]>([]);
   const [customCatalogItems, setCustomCatalogItems] = useState<CatalogResourceItem[]>([]);
 
   async function refreshCustomContent() {
     try {
-      const res = await fetch('/api/custom-content');
-      if (!res.ok) return;
-      const data = (await res.json()) as {
-        courses?: CourseItem[];
-        catalogItems?: CatalogResourceItem[];
-      };
-      if (Array.isArray(data.courses)) setCustomCourses(data.courses);
-      if (Array.isArray(data.catalogItems)) setCustomCatalogItems(data.catalogItems);
+      const [coursesList, catalogList] = await Promise.all([
+        fetchFirestoreCourses(),
+        fetchFirestoreCatalogItems(),
+      ]);
+      setCustomCourses(coursesList);
+      setCustomCatalogItems(catalogList);
     } catch {
       // Ignore transient load error
     }
@@ -245,6 +253,76 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      setFirebaseUser(user);
+      if (!user) {
+        setIsFirebaseAdmin(false);
+        setAuthReady(true);
+        return;
+      }
+
+      try {
+        const adminStatus = await checkIsAdminUser(user);
+        setIsFirebaseAdmin(adminStatus);
+      } catch {
+        setIsFirebaseAdmin(false);
+      }
+
+      try {
+        const localProfile = loadMemberProfile(user.uid);
+        const cloudAccount = await loadCloudUserAccount(user.uid);
+        const resolvedName =
+          cloudAccount?.name ||
+          user.displayName?.trim() ||
+          user.email?.split('@')[0] ||
+          'Anggota Mesin Digital';
+        const resolvedEmail = (
+          cloudAccount?.email ||
+          user.email ||
+          ''
+        ).toLowerCase();
+        const mergedProfile: MemberProfile = cloudAccount?.profile
+          ? {
+              ...localProfile,
+              ...cloudAccount.profile,
+            }
+          : localProfile;
+
+        if (cloudAccount?.profile) {
+          saveMemberProfile(user.uid, mergedProfile);
+        }
+
+        const googleMember: MemberUser = {
+          id: user.uid,
+          name: resolvedName,
+          email: resolvedEmail,
+          joinedAt: 'Hari ini',
+          avatarDataUrl: localProfile.avatarDataUrl || user.photoURL || undefined,
+          authSource: 'google',
+        };
+        setMember(googleMember);
+        setMemberProfile(mergedProfile);
+        localStorage.setItem('rb_member_session', JSON.stringify(googleMember));
+
+        if (cloudAccount?.completedLessons && cloudAccount.completedLessons.length > 0) {
+          const nextSet = new Set(cloudAccount.completedLessons);
+          setCompletedLessons(nextSet);
+          localStorage.setItem(
+            `rb_lessons_${user.uid}`,
+            JSON.stringify([...nextSet])
+          );
+        }
+      } catch {
+        // Fallback cleanly to local session
+      } finally {
+        setAuthReady(true);
+      }
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  useEffect(() => {
     if (!member) {
       setCompletedLessons(new Set());
       setMemberProfile({ ...DEFAULT_MEMBER_PROFILE });
@@ -330,12 +408,26 @@ export default function App() {
       // Ignore storage parse issue
     }
 
+    if (firebaseUser && member.id === firebaseUser.uid) {
+      void syncCloudUserAccount(firebaseUser.uid, {
+        name: updatedMember.name,
+        email: updatedMember.email,
+        profile: savedProfile,
+        completedLessons: [...completedLessons],
+      }).catch(() => {
+        // Local profile already saved
+      });
+    }
+
     setNotice('Profil akun kamu berhasil diperbarui.');
   }
 
   function handleLogout() {
     setMember(null);
     localStorage.removeItem('rb_member_session');
+    if (firebaseUser) {
+      void signOut(auth);
+    }
     setNotice('Kamu telah keluar dari akun Mesin Digital.');
   }
 
@@ -352,7 +444,18 @@ export default function App() {
       } else {
         next.add(key);
       }
-      localStorage.setItem(`rb_lessons_${member.id}`, JSON.stringify([...next]));
+      const nextList = [...next];
+      localStorage.setItem(`rb_lessons_${member.id}`, JSON.stringify(nextList));
+      if (firebaseUser && member.id === firebaseUser.uid) {
+        void syncCloudUserAccount(firebaseUser.uid, {
+          name: member.name,
+          email: member.email,
+          profile: memberProfile,
+          completedLessons: nextList,
+        }).catch(() => {
+          // Local progress already saved
+        });
+      }
       return next;
     });
   }
@@ -420,7 +523,7 @@ export default function App() {
   const secondaryNav: Array<{ id: NavTab; label: string; icon: typeof User }> = [
     { id: 'account', label: 'Akun Saya', icon: User },
     { id: 'help', label: 'Bantuan', icon: HelpCircle },
-    ...(adminToken
+    ...(isFirebaseAdmin
       ? [{ id: 'admin' as const, label: 'Panel Admin', icon: ShieldCheck }]
       : []),
   ];
@@ -873,8 +976,9 @@ export default function App() {
 
           {activeTab === 'admin' && (
             <AdminView
-              adminToken={adminToken}
-              onSetAdminToken={setAdminToken}
+              authReady={authReady}
+              firebaseUser={firebaseUser}
+              isAdmin={isFirebaseAdmin}
               customCourses={customCourses}
               customCatalogItems={customCatalogItems}
               onRefreshCustomContent={refreshCustomContent}

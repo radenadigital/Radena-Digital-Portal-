@@ -1,0 +1,306 @@
+{
+  "entities": {
+    "Course": {
+      "title": "Course",
+      "description": "Interactive course created by admin for Jelajahi Kelas.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "category": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 50
+        },
+        "toneKey": {
+          "type": "string",
+          "enum": ["design", "writing", "productivity"]
+        },
+        "image": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "level": {
+          "type": "string",
+          "enum": ["Pemula", "Menengah", "Lanjutan"]
+        },
+        "access": {
+          "type": "string",
+          "enum": ["free"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 300
+        },
+        "lessons": {
+          "type": "array",
+          "description": "Ordered list of 1 to 50 lessons within the course."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "category",
+        "toneKey",
+        "image",
+        "level",
+        "access",
+        "title",
+        "description",
+        "lessons",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CatalogResource": {
+      "title": "CatalogResource",
+      "description": "Categorized digital product item added by admin under Produk Digital.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "index": {
+          "type": "number"
+        },
+        "sectionId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "sectionIndex": {
+          "type": "number"
+        },
+        "sectionName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "sectionCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10
+        },
+        "sectionColor": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "subIndex": {
+          "type": "number"
+        },
+        "subName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 350
+        },
+        "url": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 500,
+          "pattern": "^https?://.+"
+        },
+        "isPdf": {
+          "type": "boolean"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "index",
+        "sectionId",
+        "sectionIndex",
+        "sectionName",
+        "sectionCode",
+        "sectionColor",
+        "subIndex",
+        "subName",
+        "title",
+        "description",
+        "url",
+        "isPdf",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized admin account reference.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private member profile and learning progress document.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 120
+        },
+        "nickname": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "city": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "role": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "company": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "experienceLevel": {
+          "type": "string",
+          "enum": ["Pemula", "Menengah", "Mahir"]
+        },
+        "learningGoal": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "interests": {
+          "type": "array"
+        },
+        "website": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "socialUrl": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 280
+        },
+        "completedLessons": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "name", "email", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/courses/{courseId}": {
+      "schema": {
+        "$ref": "#/entities/Course"
+      },
+      "description": "Publicly readable interactive courses managed by admins."
+    },
+    "/catalogItems/{itemId}": {
+      "schema": {
+        "$ref": "#/entities/CatalogResource"
+      },
+      "description": "Publicly readable catalog resources managed by admins."
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Admin role directory managed strictly by the bootstrapped super-admin."
+    },
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserAccount"
+      },
+      "description": "Private member account profile and completed lessons isolated per owner."
+    }
+  }
+}

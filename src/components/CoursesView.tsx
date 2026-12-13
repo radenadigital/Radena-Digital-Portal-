@@ -181,15 +181,21 @@ function LessonReader({
     lesson.exercise ?? '',
   ]);
   const [youtubeUrl, setYoutubeUrl] = useState<string | null>(lesson.youtubeUrl ?? null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    setParagraphs([
-      lesson.paragraphs[0] ?? '',
-      lesson.paragraphs[1] ?? '',
-      lesson.exercise ?? '',
-    ]);
-    setYoutubeUrl(lesson.youtubeUrl ?? null);
+    const p1 = lesson.paragraphs[0] ?? '';
+    const p2 = lesson.paragraphs[1] ?? '';
+    const ex = lesson.exercise ?? '';
+    const yt = lesson.youtubeUrl ?? null;
+    setParagraphs([p1, p2, ex]);
+    setYoutubeUrl(yt);
+
+    if (p1 || yt) {
+      setLoading(false);
+      return;
+    }
+
     const controller = new AbortController();
     setLoading(true);
     fetch(`/api/courses/${course.id}/lessons/${lesson.id}`, {
@@ -209,7 +215,7 @@ function LessonReader({
         }
       })
       .catch(() => {
-        // Fallback already populated from local catalog
+        // Fallback already populated
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);

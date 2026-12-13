@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import { signInWithPopup, signOut, type User as FirebaseUser } from 'firebase/auth';
 import {
   ArrowRight,
   BookPlus,
@@ -21,11 +22,20 @@ import {
   type CatalogResourceItem,
   type CourseItem,
 } from '../data/catalog';
+import { ADMIN_BOOTSTRAP_EMAIL, auth, googleProvider } from '../firebase';
+import {
+  createFirestoreCatalogItem,
+  createFirestoreCourse,
+  deleteFirestoreCatalogItem,
+  deleteFirestoreCourse,
+  updateFirestoreCourse,
+} from '../utils/firebaseContent';
 import { getSafeHref } from '../utils/url';
 
 interface AdminViewProps {
-  adminToken: string | null;
-  onSetAdminToken: (token: string | null) => void;
+  authReady: boolean;
+  firebaseUser: FirebaseUser | null;
+  isAdmin: boolean;
   customCourses: CourseItem[];
   customCatalogItems: CatalogResourceItem[];
   onRefreshCustomContent: () => Promise<void>;
@@ -58,8 +68,9 @@ function emptyLesson(defaultModule = ''): LessonDraft {
 }
 
 export function AdminView({
-  adminToken,
-  onSetAdminToken,
+  authReady,
+  firebaseUser,
+  isAdmin,
   customCourses,
   customCatalogItems,
   onRefreshCustomContent,
@@ -67,11 +78,6 @@ export function AdminView({
   onOpenCatalogSection,
   onNotify,
 }: AdminViewProps) {
-  const [statusLoading, setStatusLoading] = useState(true);
-  const [adminReady, setAdminReady] = useState(true);
-  const [setupPassword, setSetupPassword] = useState('');
-  const [setupConfirm, setSetupConfirm] = useState('');
-  const [loginPassword, setLoginPassword] = useState('');
   const [authError, setAuthError] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
 
@@ -135,87 +141,32 @@ export function AdminView({
   const [itemError, setItemError] = useState('');
   const [lastCreatedSectionId, setLastCreatedSectionId] = useState<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    setStatusLoading(true);
-    fetch('/api/admin/status')
-      .then((res) => res.json())
-      .then((data: { ready?: boolean }) => {
-        if (active) setAdminReady(Boolean(data.ready));
-      })
-      .catch(() => {
-        if (active) setAdminReady(true);
-      })
-      .finally(() => {
-        if (active) setStatusLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  async function handleSetupSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleAdminGoogleLogin() {
     setAuthError('');
-    if (setupPassword.trim().length < 8) {
-      setAuthError('Kata sandi admin minimal 8 karakter.');
-      return;
-    }
-    if (setupPassword !== setupConfirm) {
-      setAuthError('Konfirmasi kata sandi tidak sama.');
-      return;
-    }
     setAuthBusy(true);
     try {
-      const res = await fetch('/api/admin/setup', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: setupPassword }),
-      });
-      const data = (await res.json()) as { token?: string; message?: string };
-      if (!res.ok || !data.token) {
-        setAuthError(data.message || 'Gagal mengatur kata sandi admin.');
-        return;
+      await signInWithPopup(auth, googleProvider);
+      onNotify('Akun Google berhasil terhubung.');
+    } catch (err) {
+      const code = (err as { code?: string })?.code;
+      if (code === 'auth/popup-closed-by-user') {
+        setAuthError('Login Google dibatalkan.');
+      } else if (code === 'auth/unauthorized-domain') {
+        setAuthError(
+          'Domain situs ini belum didaftarkan di Firebase Console (Authentication → Settings → Authorized domains).'
+        );
+      } else {
+        setAuthError('Gagal masuk menggunakan akun Google. Silakan coba lagi.');
       }
-      setAdminReady(true);
-      setSetupPassword('');
-      setSetupConfirm('');
-      onSetAdminToken(data.token);
-      onNotify('Kata sandi admin berhasil dibuat. Panel Admin kini aktif.');
-    } catch {
-      setAuthError('Tidak dapat terhubung ke server.');
     } finally {
       setAuthBusy(false);
     }
   }
 
-  async function handleLoginSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleAdminSignOut() {
     setAuthError('');
-    if (!loginPassword) {
-      setAuthError('Masukkan kata sandi admin.');
-      return;
-    }
-    setAuthBusy(true);
-    try {
-      const res = await fetch('/api/admin/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: loginPassword }),
-      });
-      const data = (await res.json()) as { token?: string; message?: string };
-      if (!res.ok || !data.token) {
-        setAuthError(data.message || 'Kata sandi admin tidak sesuai.');
-        return;
-      }
-      setLoginPassword('');
-      onSetAdminToken(data.token);
-      onNotify('Berhasil masuk ke Panel Admin.');
-    } catch {
-      setAuthError('Tidak dapat terhubung ke server.');
-    } finally {
-      setAuthBusy(false);
-    }
+    await signOut(auth);
+    onNotify('Sesi admin ditutup.');
   }
 
   function updateLesson(idx: number, patch: Partial<LessonDraft>) {
@@ -337,7 +288,7 @@ export function AdminView({
 
   async function handleSubmitCourse(e: React.FormEvent) {
     e.preventDefault();
-    if (!adminToken) return;
+    if (!firebaseUser || !isAdmin) return;
     setCourseError('');
     setLastCreatedCourseId(null);
 
@@ -361,35 +312,30 @@ export function AdminView({
     }
 
     const isEditing = Boolean(editingCourseId);
-    const endpoint = editingCourseId
-      ? `/api/admin/courses/${encodeURIComponent(editingCourseId)}`
-      : '/api/admin/courses';
-
     setCourseBusy(true);
     try {
-      const res = await fetch(endpoint, {
-        method: isEditing ? 'PUT' : 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${adminToken}`,
-        },
-        body: JSON.stringify({
+      let savedCourse: CourseItem;
+      if (editingCourseId) {
+        const existingCourse = customCourses.find((c) => c.id === editingCourseId);
+        if (!existingCourse) {
+          setCourseError('Kursus yang dipilih tidak ditemukan.');
+          return;
+        }
+        savedCourse = await updateFirestoreCourse(editingCourseId, existingCourse, {
           title: courseTitle,
           category: effectiveCategory,
           level: courseLevel,
           description: courseDesc,
           lessons,
-        }),
-      });
-      const data = (await res.json()) as { course?: CourseItem; message?: string };
-      if (res.status === 401) {
-        onSetAdminToken(null);
-        setAuthError('Sesi admin berakhir. Silakan masuk kembali.');
-        return;
-      }
-      if (!res.ok || !data.course) {
-        setCourseError(data.message || 'Gagal menyimpan kursus.');
-        return;
+        });
+      } else {
+        savedCourse = await createFirestoreCourse(firebaseUser.uid, {
+          title: courseTitle,
+          category: effectiveCategory,
+          level: courseLevel,
+          description: courseDesc,
+          lessons,
+        });
       }
 
       await onRefreshCustomContent();
@@ -401,103 +347,80 @@ export function AdminView({
       setLessons([emptyLesson()]);
       setExpandedLessons(new Set([0]));
       setWasEdited(isEditing);
-      setLastCreatedCourseId(data.course.id);
+      setLastCreatedCourseId(savedCourse.id);
       onNotify(
         isEditing
-          ? `Kursus "${data.course.title}" berhasil diperbarui.`
-          : `Kursus "${data.course.title}" berhasil ditambahkan ke Jelajahi Kelas.`
+          ? `Kursus "${savedCourse.title}" berhasil diperbarui.`
+          : `Kursus "${savedCourse.title}" berhasil ditambahkan ke Jelajahi Kelas.`
       );
-    } catch {
-      setCourseError('Terjadi gangguan saat menyimpan kursus.');
+    } catch (err) {
+      setCourseError(
+        err instanceof Error ? err.message : 'Terjadi gangguan saat menyimpan kursus.'
+      );
     } finally {
       setCourseBusy(false);
     }
   }
 
   async function handleDeleteCourse(courseId: string, title: string) {
-    if (!adminToken) return;
-    const res = await fetch(`/api/admin/courses/${encodeURIComponent(courseId)}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${adminToken}` },
-    });
-    if (res.status === 401) {
-      onSetAdminToken(null);
-      return;
-    }
-    if (res.ok) {
+    if (!firebaseUser || !isAdmin) return;
+    try {
+      await deleteFirestoreCourse(courseId);
       if (editingCourseId === courseId) {
         cancelEditCourse();
       }
       await onRefreshCustomContent();
       onNotify(`Kursus "${title}" dihapus.`);
+    } catch {
+      setCourseError('Gagal menghapus kursus.');
     }
   }
 
   async function handleCreateCatalogItem(e: React.FormEvent) {
     e.preventDefault();
-    if (!adminToken) return;
+    if (!firebaseUser || !isAdmin) return;
     setItemError('');
     setLastCreatedSectionId(null);
     setItemBusy(true);
     try {
-      const res = await fetch('/api/admin/catalog', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${adminToken}`,
-        },
-        body: JSON.stringify({
-          sectionId,
-          subIndex,
-          title: itemTitle,
-          description: itemDesc,
-          url: itemUrl,
-        }),
+      const savedItem = await createFirestoreCatalogItem(firebaseUser.uid, {
+        sectionId,
+        subIndex,
+        title: itemTitle,
+        description: itemDesc,
+        url: itemUrl,
       });
-      const data = (await res.json()) as { item?: CatalogResourceItem; message?: string };
-      if (res.status === 401) {
-        onSetAdminToken(null);
-        setAuthError('Sesi admin berakhir. Silakan masuk kembali.');
-        return;
-      }
-      if (!res.ok || !data.item) {
-        setItemError(data.message || 'Gagal menambahkan item katalog.');
-        return;
-      }
 
       await onRefreshCustomContent();
       setItemTitle('');
       setItemDesc('');
       setItemUrl('');
-      setLastCreatedSectionId(data.item.sectionId);
-      onNotify(`"${data.item.title}" ditambahkan ke kategori ${data.item.sectionName}.`);
-    } catch {
-      setItemError('Terjadi gangguan saat menyimpan item.');
+      setLastCreatedSectionId(savedItem.sectionId);
+      onNotify(`"${savedItem.title}" ditambahkan ke kategori ${savedItem.sectionName}.`);
+    } catch (err) {
+      setItemError(
+        err instanceof Error ? err.message : 'Terjadi gangguan saat menyimpan item.'
+      );
     } finally {
       setItemBusy(false);
     }
   }
 
   async function handleDeleteCatalogItem(itemId: string, title: string) {
-    if (!adminToken) return;
-    const res = await fetch(`/api/admin/catalog/${encodeURIComponent(itemId)}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${adminToken}` },
-    });
-    if (res.status === 401) {
-      onSetAdminToken(null);
-      return;
-    }
-    if (res.ok) {
+    if (!firebaseUser || !isAdmin) return;
+    try {
+      await deleteFirestoreCatalogItem(itemId);
       await onRefreshCustomContent();
       onNotify(`Item "${title}" dihapus dari katalog.`);
+    } catch {
+      setItemError('Gagal menghapus item katalog.');
     }
   }
 
   const selectedSectionMeta =
     CATALOG_SECTIONS.find((s) => s.id === sectionId) ?? CATALOG_SECTIONS[0];
 
-  if (statusLoading) {
+  if (!authReady) {
     return (
       <section className="rounded-2xl border border-[#eae0d0] bg-white p-8 text-center text-sm text-[#6e5357]">
         Memeriksa status Panel Admin...
@@ -505,7 +428,7 @@ export function AdminView({
     );
   }
 
-  if (!adminToken) {
+  if (!firebaseUser || !isAdmin) {
     return (
       <section className="grid gap-6">
         <div>
@@ -519,99 +442,63 @@ export function AdminView({
         </div>
 
         <div className="max-w-md rounded-2xl border border-[#eae0d0] bg-white p-6 shadow-xs">
-          <div className="grid h-11 w-11 place-items-center rounded-xl bg-[#f8ecee] text-[#6b1420] border border-[#e5ced2]">
+          <div className="grid h-11 w-11 place-items-center rounded-xl border border-[#e5ced2] bg-[#f8ecee] text-[#6b1420]">
             <KeyRound className="h-5 w-5" />
           </div>
 
-          {!adminReady ? (
-            <>
-              <h2 className="mt-4 text-xl font-extrabold text-[#2d0a10]">
-                Aktivasi Kata Sandi Admin
-              </h2>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#6e5357]">
-                Kata sandi admin belum diatur. Buat kata sandi pertamamu (minimal 8 karakter) untuk mengunci akses pengelola kursus.
+          <h2 className="mt-4 text-xl font-extrabold text-[#2d0a10]">
+            Masuk sebagai Admin
+          </h2>
+          <p className="mt-1.5 text-xs leading-relaxed text-[#6e5357]">
+            Masuk menggunakan akun Google Admin terdaftar (<span className="font-semibold text-[#2d0a10]">{ADMIN_BOOTSTRAP_EMAIL}</span>) untuk mengelola kursus dan katalog di cloud.
+          </p>
+
+          {firebaseUser && !isAdmin && (
+            <div
+              role="alert"
+              className="mt-4 grid gap-1.5 rounded-xl border border-[#f0c7d0] bg-[#fff0f2] p-3.5 text-xs text-[#932e4c]"
+            >
+              <p className="font-bold">Akun Google ini belum terdaftar sebagai Admin.</p>
+              <p className="break-all text-[11px]">
+                Email: {firebaseUser.email || 'Tidak tersedia'}
               </p>
-
-              <form onSubmit={handleSetupSubmit} className="mt-5 grid gap-3.5">
-                <label className="grid gap-1.5 text-xs font-semibold text-[#2d0a10]">
-                  Kata sandi admin baru
-                  <input
-                    type="password"
-                    required
-                    minLength={8}
-                    value={setupPassword}
-                    onChange={(e) => setSetupPassword(e.target.value)}
-                    placeholder="Minimal 8 karakter"
-                    className="h-11 rounded-lg border border-[#dfd2bd] px-3 text-sm focus:border-[#6b1420] focus:outline-none"
-                  />
-                </label>
-
-                <label className="grid gap-1.5 text-xs font-semibold text-[#2d0a10]">
-                  Ulangi kata sandi admin
-                  <input
-                    type="password"
-                    required
-                    minLength={8}
-                    value={setupConfirm}
-                    onChange={(e) => setSetupConfirm(e.target.value)}
-                    placeholder="Ketik ulang kata sandi"
-                    className="h-11 rounded-lg border border-[#dfd2bd] px-3 text-sm focus:border-[#6b1420] focus:outline-none"
-                  />
-                </label>
-
-                {authError && (
-                  <p role="alert" className="rounded-lg bg-[#fff0f2] px-3 py-2 text-xs font-medium text-[#932e4c]">
-                    {authError}
-                  </p>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={authBusy}
-                  className="inline-flex h-11 items-center justify-center rounded-lg bg-[#6b1420] px-4 text-xs font-bold text-white shadow-xs hover:bg-[#510d16] disabled:opacity-60"
-                >
-                  {authBusy ? 'Menyimpan...' : 'Simpan & Buka Panel Admin'}
-                </button>
-              </form>
-            </>
-          ) : (
-            <>
-              <h2 className="mt-4 text-xl font-extrabold text-[#2d0a10]">
-                Masuk sebagai Admin
-              </h2>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#6e5357]">
-                Masukkan kata sandi admin untuk menambah kursus, pelajaran, atau item kategori baru.
+              <p className="text-[11px]">
+                Silakan keluar dan masuk menggunakan akun Google admin utama ({ADMIN_BOOTSTRAP_EMAIL}).
               </p>
-
-              <form onSubmit={handleLoginSubmit} className="mt-5 grid gap-3.5">
-                <label className="grid gap-1.5 text-xs font-semibold text-[#2d0a10]">
-                  Kata sandi admin
-                  <input
-                    type="password"
-                    required
-                    value={loginPassword}
-                    onChange={(e) => setLoginPassword(e.target.value)}
-                    placeholder="Masukkan kata sandi admin"
-                    className="h-11 rounded-lg border border-[#dfd2bd] px-3 text-sm focus:border-[#6b1420] focus:outline-none"
-                  />
-                </label>
-
-                {authError && (
-                  <p role="alert" className="rounded-lg bg-[#fff0f2] px-3 py-2 text-xs font-medium text-[#932e4c]">
-                    {authError}
-                  </p>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={authBusy}
-                  className="inline-flex h-11 items-center justify-center rounded-lg bg-[#6b1420] px-4 text-xs font-bold text-white shadow-xs hover:bg-[#510d16] disabled:opacity-60"
-                >
-                  {authBusy ? 'Memverifikasi...' : 'Buka Panel Admin'}
-                </button>
-              </form>
-            </>
+            </div>
           )}
+
+          {authError && (
+            <p
+              role="alert"
+              className="mt-4 rounded-lg bg-[#fff0f2] px-3 py-2 text-xs font-medium text-[#932e4c]"
+            >
+              {authError}
+            </p>
+          )}
+
+          <div className="mt-5 grid gap-2.5">
+            {firebaseUser && !isAdmin ? (
+              <button
+                type="button"
+                onClick={handleAdminSignOut}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#6b1420] px-4 text-xs font-bold text-white shadow-xs hover:bg-[#510d16] whitespace-nowrap"
+              >
+                <LogOut className="h-4 w-4" />
+                Keluar & Ganti Akun Google
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={authBusy}
+                onClick={handleAdminGoogleLogin}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#6b1420] px-4 text-xs font-bold text-white shadow-xs hover:bg-[#510d16] disabled:opacity-60 whitespace-nowrap"
+              >
+                <ShieldCheck className="h-4 w-4" />
+                {authBusy ? 'Menghubungkan Google...' : 'Masuk Admin dengan Google'}
+              </button>
+            )}
+          </div>
         </div>
       </section>
     );
@@ -624,7 +511,7 @@ export function AdminView({
         <div>
           <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[#246047]">
             <ShieldCheck className="h-4 w-4" />
-            Sesi Admin Aktif
+            Sesi Admin Aktif · {firebaseUser.email}
           </p>
           <h1 className="mt-1.5 text-3xl font-extrabold tracking-tight text-[#2d0a10] sm:text-4xl">
             Kelola Kursus & Katalog
@@ -636,10 +523,7 @@ export function AdminView({
 
         <button
           type="button"
-          onClick={() => {
-            onSetAdminToken(null);
-            onNotify('Sesi admin ditutup.');
-          }}
+          onClick={handleAdminSignOut}
           className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#eae0d0] bg-white px-4 text-xs font-bold text-[#6e5357] hover:border-[#f0c7d0] hover:bg-[#fff0f2] hover:text-[#932e4c] whitespace-nowrap shrink-0"
         >
           <LogOut className="h-4 w-4" />

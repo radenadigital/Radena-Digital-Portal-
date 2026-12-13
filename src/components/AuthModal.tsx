@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { signInWithPopup } from 'firebase/auth';
 import { BookOpen, Sparkles, X } from 'lucide-react';
+import { auth, googleProvider } from '../firebase';
 
 export type AuthMode = 'login' | 'signup' | 'forgot';
 
@@ -9,6 +11,7 @@ export interface MemberUser {
   email: string;
   joinedAt: string;
   avatarDataUrl?: string;
+  authSource?: 'google' | 'local';
 }
 
 interface AuthModalProps {
@@ -62,12 +65,48 @@ export function AuthModal({ initialMode, onClose, onSuccess }: AuthModalProps) {
     setSuccessMsg('');
   }
 
+  async function handleGoogleSignIn() {
+    setError('');
+    setSuccessMsg('');
+    setBusy(true);
+    try {
+      const cred = await signInWithPopup(auth, googleProvider);
+      const user = cred.user;
+      const googleMember: MemberUser = {
+        id: user.uid,
+        name: user.displayName?.trim() || user.email?.split('@')[0] || 'Anggota Mesin Digital',
+        email: (user.email || '').toLowerCase(),
+        joinedAt: 'Hari ini',
+        avatarDataUrl: user.photoURL || undefined,
+        authSource: 'google',
+      };
+      onSuccess(
+        googleMember,
+        `Berhasil masuk dengan Google sebagai ${googleMember.name}.`
+      );
+    } catch (err) {
+      const code = (err as { code?: string })?.code;
+      if (code === 'auth/popup-closed-by-user') {
+        setError('Login Google dibatalkan.');
+      } else if (code === 'auth/unauthorized-domain') {
+        setError(
+          'Domain situs ini belum didaftarkan di Firebase Console (Authentication → Settings → Authorized domains).'
+        );
+      } else {
+        setError('Gagal masuk menggunakan akun Google. Silakan coba lagi.');
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function handleDemoSignIn() {
     const demoMember: MemberUser = {
       id: 'member-demo',
       name: 'Raka Pratama',
       email: 'raka@mesindigital.id',
       joinedAt: 'Mei 2026',
+      authSource: 'local',
     };
     onSuccess(demoMember, 'Berhasil masuk sebagai anggota. Semua tautan katalog dan kelas sudah terbuka.');
   }
@@ -270,11 +309,20 @@ export function AuthModal({ initialMode, onClose, onSuccess }: AuthModalProps) {
       </form>
 
       {mode !== 'forgot' && (
-        <div className="mt-4 border-t border-[#eae0d0] pt-4">
+        <div className="mt-4 grid gap-2 border-t border-[#eae0d0] pt-4">
           <button
             type="button"
+            disabled={busy}
+            onClick={handleGoogleSignIn}
+            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-[#dfd2bd] bg-white px-4 text-xs font-bold text-[#2d0a10] transition-colors duration-150 hover:bg-[#fbf8f3] disabled:opacity-60 whitespace-nowrap"
+          >
+            Lanjutkan dengan Google
+          </button>
+          <button
+            type="button"
+            disabled={busy}
             onClick={handleDemoSignIn}
-            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-[#e3cc98] bg-[#fbf3e2] px-4 text-xs font-bold text-[#6b1420] transition-colors duration-150 hover:bg-[#f6ebc8] whitespace-nowrap"
+            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-[#e3cc98] bg-[#fbf3e2] px-4 text-xs font-bold text-[#6b1420] transition-colors duration-150 hover:bg-[#f6ebc8] disabled:opacity-60 whitespace-nowrap"
           >
             <Sparkles className="h-3.5 w-3.5 text-[#9a7414]" />
             Masuk cepat sebagai Anggota Demo

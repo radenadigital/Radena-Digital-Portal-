@@ -1,0 +1,456 @@
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+} from 'firebase/firestore';
+import {
+  CATALOG_SECTIONS,
+  HERO_IMAGE,
+  type CatalogResourceItem,
+  type CourseItem,
+  type LessonItem,
+} from '../data/catalog';
+import { OperationType, db, handleFirestoreError } from '../firebase';
+import type { MemberProfile } from './profile';
+import { extractYouTubeId } from './url';
+
+export interface LessonDraftInput {
+  id?: string;
+  title: string;
+  minutes: number;
+  module: string;
+  youtubeUrl: string;
+  paragraph1: string;
+  paragraph2: string;
+  exercise: string;
+}
+
+export interface CourseDraftInput {
+  title: string;
+  category: string;
+  level: string;
+  description: string;
+  lessons: LessonDraftInput[];
+}
+
+export interface CatalogDraftInput {
+  sectionId: string;
+  subIndex: number;
+  title: string;
+  description: string;
+  url: string;
+}
+
+const PRESET_COURSE_CATEGORY_META: Record<
+  string,
+  { toneKey: CourseItem['toneKey']; defaultImage: string }
+> = {
+  desain: {
+    toneKey: 'design',
+    defaultImage: '/src/assets/images/course_design_visual_1796699852049.jpg',
+  },
+  menulis: {
+    toneKey: 'writing',
+    defaultImage: '/src/assets/images/course_creative_writing_1796699851895.jpg',
+  },
+  produktivitas: {
+    toneKey: 'productivity',
+    defaultImage: '/src/assets/images/course_productive_rhythm_1796699852202.jpg',
+  },
+};
+
+function getCourseVisualMeta(category: string): {
+  toneKey: CourseItem['toneKey'];
+  defaultImage: string;
+} {
+  const preset = PRESET_COURSE_CATEGORY_META[category.trim().toLowerCase()];
+  if (preset) return preset;
+  return {
+    toneKey: 'design',
+    defaultImage: HERO_IMAGE,
+  };
+}
+
+function slugifyId(text: string): string {
+  const base = text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+  const rand = Math.random().toString(36).slice(2, 8);
+  return `${base || 'item'}-${rand}`;
+}
+
+function isSafeHttpUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl.trim());
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+export function validateCourseInput(
+  input: CourseDraftInput,
+  existingCourse?: CourseItem
+): { error?: string; course?: CourseItem } {
+  const title = input.title.trim();
+  const category = input.category.trim();
+  const level = input.level.trim() || 'Pemula';
+  const description = input.description.trim();
+  const rawLessons = Array.isArray(input.lessons) ? input.lessons : [];
+
+  if (title.length < 3 || title.length > 120) {
+    return { error: 'Judul kursus harus 3–120 karakter.' };
+  }
+  if (category.length < 2 || category.length > 50) {
+    return { error: 'Nama kategori kursus harus 2–50 karakter.' };
+  }
+  if (description.length < 10 || description.length > 300) {
+    return { error: 'Deskripsi kursus harus 10–300 karakter.' };
+  }
+  if (rawLessons.length < 1 || rawLessons.length > 50) {
+    return { error: 'Tambahkan 1 hingga 50 pelajaran dalam satu kursus.' };
+  }
+
+  const existingLessonIds = new Set(existingCourse?.lessons.map((l) => l.id) ?? []);
+  const lessons: LessonItem[] = [];
+
+  for (let i = 0; i < rawLessons.length; i++) {
+    const l = rawLessons[i];
+    const rawId = (l?.id ?? '').trim();
+    const lTitle = (l?.title ?? '').trim();
+    const minutes = Number(l?.minutes);
+    const moduleName = (l?.module ?? '').trim();
+    const p1 = (l?.paragraph1 ?? '').trim();
+    const p2 = (l?.paragraph2 ?? '').trim();
+    const exercise = (l?.exercise ?? '').trim();
+    const youtubeUrl = (l?.youtubeUrl ?? '').trim();
+
+    if (
+      !lTitle ||
+      (!p1 && !youtubeUrl) ||
+      !Number.isFinite(minutes) ||
+      minutes < 1 ||
+      minutes > 180
+    ) {
+      return {
+        error: `Pelajaran ke-${i + 1} wajib diisi judul, durasi 1–180 menit, serta materi bacaan atau link YouTube.`,
+      };
+    }
+
+    if (moduleName.length > 60) {
+      return {
+        error: `Nama kelompok/bab pada pelajaran ke-${i + 1} maksimal 60 karakter.`,
+      };
+    }
+
+    if (youtubeUrl && !extractYouTubeId(youtubeUrl)) {
+      return {
+        error: `Link YouTube pada pelajaran ke-${i + 1} tidak valid. Gunakan tautan YouTube (youtube.com atau youtu.be).`,
+      };
+    }
+
+    const paragraphs = [p1, p2].filter(Boolean);
+    lessons.push({
+      id: rawId && existingLessonIds.has(rawId) ? rawId : slugifyId(lTitle),
+      title: lTitle,
+      minutes: Math.round(minutes),
+      ...(moduleName ? { module: moduleName } : {}),
+      ...(youtubeUrl ? { youtubeUrl } : {}),
+      paragraphs,
+      exercise,
+    });
+  }
+
+  const categoryMeta = getCourseVisualMeta(category);
+  return {
+    course: {
+      id: existingCourse?.id ?? slugifyId(title),
+      category,
+      toneKey: categoryMeta.toneKey,
+      image: categoryMeta.defaultImage,
+      level: ['Pemula', 'Menengah', 'Lanjutan'].includes(level) ? level : 'Pemula',
+      access: 'free',
+      title,
+      description,
+      lessons,
+    },
+  };
+}
+
+export async function fetchFirestoreCourses(): Promise<CourseItem[]> {
+  const path = 'courses';
+  try {
+    const q = query(collection(db, path), orderBy('createdAt', 'desc'), limit(100));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data() as CourseItem;
+      return {
+        id: data.id || d.id,
+        category: data.category || 'Umum',
+        toneKey: data.toneKey || 'design',
+        image: data.image || HERO_IMAGE,
+        level: data.level || 'Pemula',
+        access: 'free',
+        title: data.title || 'Kursus',
+        description: data.description || '',
+        lessons: Array.isArray(data.lessons) ? data.lessons : [],
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function fetchFirestoreCatalogItems(): Promise<CatalogResourceItem[]> {
+  const path = 'catalogItems';
+  try {
+    const q = query(collection(db, path), orderBy('createdAt', 'desc'), limit(200));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data() as CatalogResourceItem;
+      return {
+        id: data.id || d.id,
+        index: typeof data.index === 'number' ? data.index : Date.now(),
+        sectionId: data.sectionId,
+        sectionIndex: data.sectionIndex,
+        sectionName: data.sectionName,
+        sectionCode: data.sectionCode,
+        sectionColor: data.sectionColor,
+        subIndex: data.subIndex,
+        subName: data.subName,
+        title: data.title,
+        description: data.description,
+        url: data.url,
+        isPdf: Boolean(data.isPdf),
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function createFirestoreCourse(
+  uid: string,
+  input: CourseDraftInput
+): Promise<CourseItem> {
+  const validated = validateCourseInput(input);
+  if (validated.error || !validated.course) {
+    throw new Error(validated.error || 'Data kursus tidak valid.');
+  }
+  const course = validated.course;
+  const path = `courses/${course.id}`;
+  try {
+    await setDoc(doc(db, 'courses', course.id), {
+      ...course,
+      createdBy: uid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return course;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateFirestoreCourse(
+  courseId: string,
+  existingCourse: CourseItem,
+  input: CourseDraftInput
+): Promise<CourseItem> {
+  const validated = validateCourseInput(input, existingCourse);
+  if (validated.error || !validated.course) {
+    throw new Error(validated.error || 'Data kursus tidak valid.');
+  }
+  const course = validated.course;
+  const path = `courses/${courseId}`;
+  try {
+    await updateDoc(doc(db, 'courses', courseId), {
+      category: course.category,
+      toneKey: course.toneKey,
+      image: course.image,
+      level: course.level,
+      title: course.title,
+      description: course.description,
+      lessons: course.lessons,
+      updatedAt: serverTimestamp(),
+    });
+    return course;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteFirestoreCourse(courseId: string): Promise<void> {
+  const path = `courses/${courseId}`;
+  try {
+    await deleteDoc(doc(db, 'courses', courseId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function createFirestoreCatalogItem(
+  uid: string,
+  input: CatalogDraftInput
+): Promise<CatalogResourceItem> {
+  const secIndex = CATALOG_SECTIONS.findIndex((s) => s.id === input.sectionId);
+  if (secIndex < 0) {
+    throw new Error('Kategori katalog tidak valid.');
+  }
+  const sec = CATALOG_SECTIONS[secIndex];
+  const safeSubIndex =
+    Number.isInteger(input.subIndex) &&
+    input.subIndex >= 0 &&
+    input.subIndex < sec.subs.length
+      ? input.subIndex
+      : 0;
+
+  const title = input.title.trim();
+  const description = input.description.trim();
+  const url = input.url.trim();
+
+  if (title.length < 3 || title.length > 140) {
+    throw new Error('Judul item harus 3–140 karakter.');
+  }
+  if (description.length < 10 || description.length > 350) {
+    throw new Error('Deskripsi item harus 10–350 karakter.');
+  }
+  if (!isSafeHttpUrl(url)) {
+    throw new Error('Tautan sumber wajib menggunakan URL http:// atau https:// yang valid.');
+  }
+
+  const newItem: CatalogResourceItem = {
+    id: `custom-${slugifyId(title)}`,
+    index: Date.now(),
+    sectionId: sec.id,
+    sectionIndex: secIndex,
+    sectionName: sec.name,
+    sectionCode: sec.code,
+    sectionColor: sec.col,
+    subIndex: safeSubIndex,
+    subName: sec.subs[safeSubIndex] ?? 'Lainnya',
+    title,
+    description,
+    url,
+    isPdf: url.toLowerCase().endsWith('.pdf'),
+  };
+
+  const path = `catalogItems/${newItem.id}`;
+  try {
+    await setDoc(doc(db, 'catalogItems', newItem.id), {
+      ...newItem,
+      createdBy: uid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return newItem;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function deleteFirestoreCatalogItem(itemId: string): Promise<void> {
+  const path = `catalogItems/${itemId}`;
+  try {
+    await deleteDoc(doc(db, 'catalogItems', itemId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function loadCloudUserAccount(uid: string): Promise<{
+  name?: string;
+  email?: string;
+  profile?: Partial<MemberProfile>;
+  completedLessons?: string[];
+} | null> {
+  const path = `users/${uid}`;
+  try {
+    const snap = await getDoc(doc(db, 'users', uid));
+    if (!snap.exists()) return null;
+    const data = snap.data();
+    return {
+      name: typeof data.name === 'string' ? data.name : undefined,
+      email: typeof data.email === 'string' ? data.email : undefined,
+      profile: {
+        nickname: typeof data.nickname === 'string' ? data.nickname : '',
+        phone: typeof data.phone === 'string' ? data.phone : '',
+        city: typeof data.city === 'string' ? data.city : '',
+        role: typeof data.role === 'string' ? data.role : '',
+        company: typeof data.company === 'string' ? data.company : '',
+        experienceLevel:
+          data.experienceLevel === 'Menengah' || data.experienceLevel === 'Mahir'
+            ? data.experienceLevel
+            : 'Pemula',
+        learningGoal: typeof data.learningGoal === 'string' ? data.learningGoal : '',
+        interests: Array.isArray(data.interests) ? data.interests : [],
+        website: typeof data.website === 'string' ? data.website : '',
+        socialUrl: typeof data.socialUrl === 'string' ? data.socialUrl : '',
+        bio: typeof data.bio === 'string' ? data.bio : '',
+      },
+      completedLessons: Array.isArray(data.completedLessons)
+        ? data.completedLessons.filter((v): v is string => typeof v === 'string')
+        : [],
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function syncCloudUserAccount(
+  uid: string,
+  payload: {
+    name: string;
+    email: string;
+    profile: MemberProfile;
+    completedLessons: string[];
+  }
+): Promise<void> {
+  const path = `users/${uid}`;
+  const docRef = doc(db, 'users', uid);
+  const fields = {
+    name: payload.name.trim().slice(0, 80),
+    email: payload.email.trim().toLowerCase().slice(0, 120),
+    nickname: payload.profile.nickname.trim().slice(0, 30),
+    phone: payload.profile.phone.trim().slice(0, 20),
+    city: payload.profile.city.trim().slice(0, 60),
+    role: payload.profile.role.trim().slice(0, 60),
+    company: payload.profile.company.trim().slice(0, 80),
+    experienceLevel: payload.profile.experienceLevel,
+    learningGoal: payload.profile.learningGoal.trim().slice(0, 120),
+    interests: payload.profile.interests.slice(0, 20),
+    website: payload.profile.website.trim().slice(0, 200),
+    socialUrl: payload.profile.socialUrl.trim().slice(0, 200),
+    bio: payload.profile.bio.trim().slice(0, 280),
+    completedLessons: payload.completedLessons.slice(0, 500),
+  };
+
+  try {
+    const existing = await getDoc(docRef);
+    if (!existing.exists()) {
+      await setDoc(docRef, {
+        uid,
+        ...fields,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(docRef, {
+        ...fields,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}

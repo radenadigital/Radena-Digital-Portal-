@@ -1,0 +1,308 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 2 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'rocky.sastradjumena@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidCourse(data) {
+      return data.keys().hasAll([
+        'id',
+        'category',
+        'toneKey',
+        'image',
+        'level',
+        'access',
+        'title',
+        'description',
+        'lessons',
+        'createdBy',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id',
+        'category',
+        'toneKey',
+        'image',
+        'level',
+        'access',
+        'title',
+        'description',
+        'lessons',
+        'createdBy',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.id)
+      && data.category is string && data.category.size() >= 2 && data.category.size() <= 50
+      && data.toneKey in ['design', 'writing', 'productivity']
+      && data.image is string && data.image.size() >= 1 && data.image.size() <= 300
+      && data.level in ['Pemula', 'Menengah', 'Lanjutan']
+      && data.access == 'free'
+      && data.title is string && data.title.size() >= 3 && data.title.size() <= 120
+      && data.description is string && data.description.size() >= 10 && data.description.size() <= 300
+      && data.lessons is list && data.lessons.size() >= 1 && data.lessons.size() <= 50 && data.lessons[0] is map
+      && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidCatalogResource(data) {
+      return data.keys().hasAll([
+        'id',
+        'index',
+        'sectionId',
+        'sectionIndex',
+        'sectionName',
+        'sectionCode',
+        'sectionColor',
+        'subIndex',
+        'subName',
+        'title',
+        'description',
+        'url',
+        'isPdf',
+        'createdBy',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id',
+        'index',
+        'sectionId',
+        'sectionIndex',
+        'sectionName',
+        'sectionCode',
+        'sectionColor',
+        'subIndex',
+        'subName',
+        'title',
+        'description',
+        'url',
+        'isPdf',
+        'createdBy',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.id)
+      && data.index is number
+      && data.sectionId is string && data.sectionId.size() >= 2 && data.sectionId.size() <= 40
+      && data.sectionIndex is number && data.sectionIndex >= 0
+      && data.sectionName is string && data.sectionName.size() >= 2 && data.sectionName.size() <= 60
+      && data.sectionCode is string && data.sectionCode.size() >= 1 && data.sectionCode.size() <= 10
+      && data.sectionColor is string && data.sectionColor.size() >= 4 && data.sectionColor.size() <= 20
+      && data.subIndex is number && data.subIndex >= 0
+      && data.subName is string && data.subName.size() >= 1 && data.subName.size() <= 80
+      && data.title is string && data.title.size() >= 3 && data.title.size() <= 140
+      && data.description is string && data.description.size() >= 10 && data.description.size() <= 350
+      && data.url is string && data.url.size() >= 8 && data.url.size() <= 500 && data.url.matches('^https?://.+')
+      && data.isPdf is bool
+      && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt'])
+      && data.keys().hasOnly(['uid', 'email', 'role', 'createdAt'])
+      && isValidId(data.uid)
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
+      && data.role == 'admin'
+      && data.createdAt is timestamp;
+    }
+
+    function isValidUserAccount(data) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'createdAt', 'updatedAt'])
+      && data.keys().hasOnly([
+        'uid',
+        'name',
+        'email',
+        'nickname',
+        'phone',
+        'city',
+        'role',
+        'company',
+        'experienceLevel',
+        'learningGoal',
+        'interests',
+        'website',
+        'socialUrl',
+        'bio',
+        'completedLessons',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.uid)
+      && data.uid == request.auth.uid
+      && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
+      && (!('nickname' in data) || (data.nickname is string && data.nickname.size() <= 30))
+      && (!('phone' in data) || (data.phone is string && data.phone.size() <= 20))
+      && (!('city' in data) || (data.city is string && data.city.size() <= 60))
+      && (!('role' in data) || (data.role is string && data.role.size() <= 60))
+      && (!('company' in data) || (data.company is string && data.company.size() <= 80))
+      && (!('experienceLevel' in data) || (data.experienceLevel in ['Pemula', 'Menengah', 'Mahir']))
+      && (!('learningGoal' in data) || (data.learningGoal is string && data.learningGoal.size() <= 120))
+      && (!('interests' in data) || (data.interests is list && data.interests.size() <= 20 && (data.interests.size() == 0 || data.interests[0] is string)))
+      && (!('website' in data) || (data.website is string && data.website.size() <= 200))
+      && (!('socialUrl' in data) || (data.socialUrl is string && data.socialUrl.size() <= 200))
+      && (!('bio' in data) || (data.bio is string && data.bio.size() <= 280))
+      && (!('completedLessons' in data) || (data.completedLessons is list && data.completedLessons.size() <= 500 && (data.completedLessons.size() == 0 || data.completedLessons[0] is string)))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Rules
+    match /courses/{courseId} {
+      allow get: if isValidId(courseId);
+      allow list: if true;
+      allow create: if isAdmin()
+        && isValidId(courseId)
+        && isValidCourse(incoming())
+        && incoming().id == courseId
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(courseId)
+        && isValidCourse(incoming())
+        && incoming().id == existing().id
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'category',
+          'toneKey',
+          'image',
+          'level',
+          'title',
+          'description',
+          'lessons',
+          'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(courseId);
+    }
+
+    match /catalogItems/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+      allow create: if isAdmin()
+        && isValidId(itemId)
+        && isValidCatalogResource(incoming())
+        && incoming().id == itemId
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(itemId)
+        && isValidCatalogResource(incoming())
+        && incoming().id == existing().id
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'sectionId',
+          'sectionIndex',
+          'sectionName',
+          'sectionCode',
+          'sectionColor',
+          'subIndex',
+          'subName',
+          'title',
+          'description',
+          'url',
+          'isPdf',
+          'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isBootstrappedAdmin()
+        && isValidId(adminId)
+        && isValidAdminUser(incoming())
+        && incoming().uid == adminId
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isBootstrappedAdmin() && isValidId(adminId);
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidUserAccount(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidUserAccount(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'email',
+          'nickname',
+          'phone',
+          'city',
+          'role',
+          'company',
+          'experienceLevel',
+          'learningGoal',
+          'interests',
+          'website',
+          'socialUrl',
+          'bio',
+          'completedLessons',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+  }
+}
