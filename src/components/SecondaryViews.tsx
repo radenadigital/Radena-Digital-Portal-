@@ -446,19 +446,24 @@ export function AccountView({
                   </label>
 
                   <label className="grid gap-1.5 text-xs font-bold text-[#2d0a10]">
-                    Email Anggota <span className="text-[#932e4c]">*</span>
+                    Email Terverifikasi <span className="text-[#932e4c]">*</span>
                     <input
                       type="email"
                       required
                       maxLength={120}
                       value={email}
+                      readOnly={Boolean(member?.authSource === 'google' || member?.authSource === 'email')}
                       onChange={(e) => {
                         setEmail(e.target.value);
                         if (savedBanner) setSavedBanner('');
                         if (error) setError('');
                       }}
                       placeholder="nama@email.com"
-                      className="h-11 w-full rounded-lg border border-[#dfd2bd] bg-[#fbf8f3] px-3.5 text-sm font-medium text-[#2d0a10] placeholder:text-[#8c7275] focus:border-[#6b1420] focus:bg-white focus:outline-none"
+                      className={`h-11 w-full rounded-lg border border-[#dfd2bd] px-3.5 text-sm font-medium text-[#2d0a10] placeholder:text-[#8c7275] focus:border-[#6b1420] focus:outline-none ${
+                        member?.authSource === 'google' || member?.authSource === 'email'
+                          ? 'bg-[#f3ede2] text-[#6e5357] cursor-not-allowed'
+                          : 'bg-[#fbf8f3] focus:bg-white'
+                      }`}
                     />
                   </label>
 

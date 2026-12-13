@@ -398,6 +398,8 @@ export async function deleteFirestoreCatalogItem(itemId: string): Promise<void> 
 export async function loadCloudUserAccount(uid: string): Promise<{
   name?: string;
   email?: string;
+  emailVerified?: boolean;
+  authProvider?: 'google' | 'password';
   profile?: Partial<MemberProfile>;
   completedLessons?: string[];
 } | null> {
@@ -409,6 +411,11 @@ export async function loadCloudUserAccount(uid: string): Promise<{
     return {
       name: typeof data.name === 'string' ? data.name : undefined,
       email: typeof data.email === 'string' ? data.email : undefined,
+      emailVerified: typeof data.emailVerified === 'boolean' ? data.emailVerified : undefined,
+      authProvider:
+        data.authProvider === 'google' || data.authProvider === 'password'
+          ? data.authProvider
+          : undefined,
       profile: {
         nickname: typeof data.nickname === 'string' ? data.nickname : '',
         phone: typeof data.phone === 'string' ? data.phone : '',
@@ -439,14 +446,18 @@ export async function syncCloudUserAccount(
   payload: {
     name: string;
     email: string;
+    emailVerified?: boolean;
+    authProvider?: 'google' | 'password';
     profile: MemberProfile;
     completedLessons: string[];
   }
 ): Promise<void> {
   const path = `users/${uid}`;
   const docRef = doc(db, 'users', uid);
-  const fields = {
-    name: payload.name.trim().slice(0, 80),
+  const rawName = payload.name.trim().slice(0, 80);
+  const safeName = rawName.length >= 2 ? rawName : 'Anggota';
+  const fields: Record<string, unknown> = {
+    name: safeName,
     email: payload.email.trim().toLowerCase().slice(0, 120),
     nickname: payload.profile.nickname.trim().slice(0, 30),
     phone: payload.profile.phone.trim().slice(0, 20),
@@ -461,6 +472,13 @@ export async function syncCloudUserAccount(
     bio: payload.profile.bio.trim().slice(0, 280),
     completedLessons: payload.completedLessons.slice(0, 500),
   };
+
+  if (typeof payload.emailVerified === 'boolean') {
+    fields.emailVerified = payload.emailVerified;
+  }
+  if (payload.authProvider === 'google' || payload.authProvider === 'password') {
+    fields.authProvider = payload.authProvider;
+  }
 
   try {
     const existing = await getDoc(docRef);
@@ -479,6 +497,46 @@ export async function syncCloudUserAccount(
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export interface RegisteredUserItem {
+  uid: string;
+  name: string;
+  email: string;
+  emailVerified: boolean;
+  authProvider: 'google' | 'password';
+  role: string;
+  city: string;
+  completedLessonsCount: number;
+  createdAtMs: number;
+}
+
+export async function fetchRegisteredUsers(): Promise<RegisteredUserItem[]> {
+  const path = 'users';
+  try {
+    const q = query(collection(db, path), orderBy('createdAt', 'desc'), limit(200));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data() as Record<string, unknown>;
+      const ts = data.createdAt as { toMillis?: () => number } | undefined;
+      const lessons = Array.isArray(data.completedLessons)
+        ? data.completedLessons
+        : [];
+      return {
+        uid: typeof data.uid === 'string' ? data.uid : d.id,
+        name: typeof data.name === 'string' ? data.name : 'Anggota',
+        email: typeof data.email === 'string' ? data.email.toLowerCase() : '',
+        emailVerified: data.emailVerified !== false,
+        authProvider: data.authProvider === 'password' ? 'password' : 'google',
+        role: typeof data.role === 'string' ? data.role : '',
+        city: typeof data.city === 'string' ? data.city : '',
+        completedLessonsCount: lessons.length,
+        createdAtMs: typeof ts?.toMillis === 'function' ? ts.toMillis() : 0,
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
   }
 }
 

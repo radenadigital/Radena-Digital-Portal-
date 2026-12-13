@@ -156,6 +156,8 @@ service cloud.firestore {
         'uid',
         'name',
         'email',
+        'emailVerified',
+        'authProvider',
         'nickname',
         'phone',
         'city',
@@ -175,6 +177,9 @@ service cloud.firestore {
       && data.uid == request.auth.uid
       && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
       && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
+      && data.email == request.auth.token.email.lower()
+      && (!('emailVerified' in data) || (data.emailVerified is bool))
+      && (!('authProvider' in data) || (data.authProvider in ['google', 'password']))
       && (!('nickname' in data) || (data.nickname is string && data.nickname.size() <= 30))
       && (!('phone' in data) || (data.phone is string && data.phone.size() <= 20))
       && (!('city' in data) || (data.city is string && data.city.size() <= 60))
@@ -280,7 +285,7 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
-      allow list: if false;
+      allow list: if isAdmin();
       allow create: if isVerifiedUser()
         && isOwner(userId)
         && isValidId(userId)
@@ -298,6 +303,8 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'name',
           'email',
+          'emailVerified',
+          'authProvider',
           'nickname',
           'phone',
           'city',

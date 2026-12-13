@@ -4,7 +4,7 @@
 1. **Admin Authority**: Only verified Google accounts matching the bootstrapped admin (`rocky.sastradjumena@gmail.com` with `email_verified == true`) or listed in `/admins/{uid}` may create, edit, or delete `/courses` and `/catalogItems`.
 2. **Course & Catalog Integrity**: Every `/courses/{courseId}` and `/catalogItems/{itemId}` document must match `id == courseId`/`itemId`, enforce strict field key allowlists (`hasAll` + `hasOnly`), enforce string/array length limits, and verify `createdAt == request.time` / `updatedAt == request.time`.
 3. **Immutable Ownership & Timestamps**: `id`, `createdBy`, and `createdAt` can never be mutated on update.
-4. **PII Isolation**: `/users/{userId}` and `/fullAccessMembers/{memberKey}` contain private PII (`email`, `phone`, `city`, `bio`, `completedLessons`). `/users/{userId}` is strictly readable and writable only by `request.auth.uid == userId` (or an active `isAdmin()`). `/fullAccessMembers/{memberKey}` can only be created/deleted/listed broadly by `isAdmin()`, while verified users may only read/query the record matching their own verified `request.auth.token.email`.
+4. **PII Isolation & Verified Email Binding**: `/users/{userId}` and `/fullAccessMembers/{memberKey}` contain private PII (`email`, `phone`, `city`, `bio`, `completedLessons`). `/users/{userId}` may only be created or updated by an email-verified owner (`request.auth.token.email_verified == true`) whose `email` matches `request.auth.token.email.lower()`; `get` is restricted to owner or `isAdmin()`, and `list` is strictly restricted to `isAdmin()`. `/fullAccessMembers/{memberKey}` can only be created/deleted/listed broadly by `isAdmin()`, while verified users may only read/query the record matching their own verified `request.auth.token.email`.
 5. **No Self-Privilege Escalation**: Regular users cannot create or delete `/admins/{uid}` or `/fullAccessMembers/{memberKey}` documents; only admins can grant Full Akses and only the bootstrapped admin can manage `/admins`.
 
 ## 2. The "Dirty Dozen" Attack Payloads (All Must Return PERMISSION_DENIED)
@@ -17,6 +17,6 @@
 7. **Unsafe URL Injection**: Catalog item submitted with `url: "javascript:alert(1)"` (`^https?://.+` rejects).
 8. **Client Timestamp Forgery**: Payload attempts to spoof `createdAt` or `updatedAt` != `request.time`.
 9. **Immutable Owner Tampering**: Update attempts to change `createdBy` on `/courses/course-1`.
-10. **Cross-User PII Read**: Authenticated User A attempts `get` on `/users/userB` or queries `/fullAccessMembers` for User B's email.
+10. **Cross-User PII Read & Email Spoof**: Authenticated User A attempts `get` on `/users/userB`, writes a mismatched `email` on `/users/userA`, or queries `/fullAccessMembers` for User B's email.
 11. **User List Scraping**: Non-admin authenticated user attempts `list` on `/users` or unrestrained `list` on `/fullAccessMembers`.
-12. **Self-Admin / Self-Full-Access Escalation**: Authenticated User A attempts `create` on `/admins/userA` or `/fullAccessMembers/hashA`.
+12. **Self-Admin / Self-Full-Access Escalation**: Authenticated User A attempts `create` on `/admins/userA` or `/fullAccessMembers/hashA`, or unverified user attempts `create` on `/users/userA`.

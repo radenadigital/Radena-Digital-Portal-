@@ -15,9 +15,12 @@ import {
   LogOut,
   Pencil,
   Plus,
+  RefreshCw,
+  Search,
   ShieldCheck,
   Trash2,
   UserPlus,
+  Users,
   X,
 } from 'lucide-react';
 import {
@@ -37,10 +40,12 @@ import {
   createFirestoreCourse,
   deleteFirestoreCatalogItem,
   deleteFirestoreCourse,
+  emailToMemberKey,
   grantFullAccessMember,
   revokeFullAccessMember,
   updateFirestoreCourse,
   type FullAccessMemberItem,
+  type RegisteredUserItem,
 } from '../utils/firebaseContent';
 import { getSafeHref } from '../utils/url';
 
@@ -50,8 +55,10 @@ interface AdminViewProps {
   isAdmin: boolean;
   customCourses: CourseItem[];
   customCatalogItems: CatalogResourceItem[];
+  registeredUsers: RegisteredUserItem[];
   fullAccessMembers: FullAccessMemberItem[];
   onRefreshCustomContent: () => Promise<void>;
+  onRefreshRegisteredUsers: () => Promise<void>;
   onRefreshFullAccessMembers: () => Promise<void>;
   onOpenCourse: (courseId: string) => void;
   onOpenCatalogSection: (sectionId: string) => void;
@@ -87,8 +94,10 @@ export function AdminView({
   isAdmin,
   customCourses,
   customCatalogItems,
+  registeredUsers,
   fullAccessMembers,
   onRefreshCustomContent,
+  onRefreshRegisteredUsers,
   onRefreshFullAccessMembers,
   onOpenCourse,
   onOpenCatalogSection,
@@ -99,7 +108,7 @@ export function AdminView({
   const [copiedHost, setCopiedHost] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
 
-  const [adminTab, setAdminTab] = useState<'course' | 'ecourse' | 'members'>('course');
+  const [adminTab, setAdminTab] = useState<'course' | 'ecourse' | 'users' | 'members'>('course');
 
   // Interactive Course Form
   const [courseTitle, setCourseTitle] = useState('');
@@ -165,6 +174,13 @@ export function AdminView({
   const [memberBusy, setMemberBusy] = useState(false);
   const [memberError, setMemberError] = useState('');
   const [memberSuccess, setMemberSuccess] = useState('');
+
+  // Registered Users Directory State
+  const [userFilter, setUserFilter] = useState<'all' | 'free' | 'full'>('all');
+  const [userSearch, setUserSearch] = useState('');
+  const [userBusyUid, setUserBusyUid] = useState<string | null>(null);
+  const [userListError, setUserListError] = useState('');
+  const [usersRefreshing, setUsersRefreshing] = useState(false);
 
   async function handleAdminGoogleLogin() {
     setAuthError('');
@@ -497,6 +513,64 @@ export function AdminView({
     }
   }
 
+  async function handleRefreshUsersList() {
+    setUserListError('');
+    setUsersRefreshing(true);
+    try {
+      await Promise.all([
+        onRefreshRegisteredUsers(),
+        onRefreshFullAccessMembers(),
+      ]);
+    } catch {
+      setUserListError('Gagal memuat ulang data pengguna.');
+    } finally {
+      setUsersRefreshing(false);
+    }
+  }
+
+  async function handleQuickGrantUser(userItem: RegisteredUserItem) {
+    if (!firebaseUser || !isAdmin) return;
+    setUserListError('');
+    setUserBusyUid(userItem.uid);
+    try {
+      await grantFullAccessMember(
+        firebaseUser.uid,
+        userItem.email,
+        'Diaktifkan dari Data Pengguna Admin'
+      );
+      await Promise.all([
+        onRefreshFullAccessMembers(),
+        onRefreshRegisteredUsers(),
+      ]);
+      onNotify(`Full Akses diaktifkan untuk ${userItem.email}.`);
+    } catch (err) {
+      setUserListError(
+        err instanceof Error ? err.message : 'Gagal mengaktifkan Full Akses.'
+      );
+    } finally {
+      setUserBusyUid(null);
+    }
+  }
+
+  async function handleQuickRevokeUser(userItem: RegisteredUserItem) {
+    if (!firebaseUser || !isAdmin) return;
+    setUserListError('');
+    setUserBusyUid(userItem.uid);
+    try {
+      const key = await emailToMemberKey(userItem.email);
+      await revokeFullAccessMember(key);
+      await Promise.all([
+        onRefreshFullAccessMembers(),
+        onRefreshRegisteredUsers(),
+      ]);
+      onNotify(`Full Akses untuk ${userItem.email} dikembalikan ke Gratis.`);
+    } catch {
+      setUserListError('Gagal mencabut status Full Akses.');
+    } finally {
+      setUserBusyUid(null);
+    }
+  }
+
   const selectedSectionMeta =
     CATALOG_SECTIONS.find((s) => s.id === sectionId) ?? CATALOG_SECTIONS[0];
 
@@ -692,6 +766,20 @@ export function AdminView({
         <button
           type="button"
           role="tab"
+          aria-selected={adminTab === 'users'}
+          onClick={() => setAdminTab('users')}
+          className={`inline-flex h-10 items-center gap-2 rounded-lg px-4 text-xs font-bold transition-colors whitespace-nowrap ${
+            adminTab === 'users'
+              ? 'bg-[#6b1420] text-white'
+              : 'text-[#6e5357] hover:bg-[#fbf8f3]'
+          }`}
+        >
+          <Users className="h-4 w-4" />
+          Data Pengguna ({registeredUsers.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
           aria-selected={adminTab === 'members'}
           onClick={() => setAdminTab('members')}
           className={`inline-flex h-10 items-center gap-2 rounded-lg px-4 text-xs font-bold transition-colors whitespace-nowrap ${
@@ -701,7 +789,7 @@ export function AdminView({
           }`}
         >
           <Crown className="h-4 w-4" />
-          Member Full Akses ({fullAccessMembers.length})
+          Whitelist Full Akses ({fullAccessMembers.length})
         </button>
       </div>
 
@@ -1360,8 +1448,217 @@ export function AdminView({
             )}
           </div>
         </div>
+      ) : adminTab === 'users' ? (
+        /* TAB 3: Registered Verified Users Directory (Gratis vs Full Akses) */
+        (() => {
+          const fullAccessEmailSet = new Set(
+            fullAccessMembers.map((m) => m.email.trim().toLowerCase())
+          );
+          const enrichedUsers = registeredUsers.map((u) => {
+            const cleanEmail = u.email.trim().toLowerCase();
+            const isAdminRow = cleanEmail === ADMIN_BOOTSTRAP_EMAIL.toLowerCase();
+            const isFull = isAdminRow || fullAccessEmailSet.has(cleanEmail);
+            return { ...u, isAdminRow, isFull };
+          });
+          const freeCount = enrichedUsers.filter((u) => !u.isFull).length;
+          const fullCount = enrichedUsers.filter((u) => u.isFull).length;
+          const q = userSearch.trim().toLowerCase();
+          const filteredUsers = enrichedUsers.filter((u) => {
+            if (userFilter === 'free' && u.isFull) return false;
+            if (userFilter === 'full' && !u.isFull) return false;
+            if (!q) return true;
+            return (
+              u.name.toLowerCase().includes(q) ||
+              u.email.toLowerCase().includes(q) ||
+              u.city.toLowerCase().includes(q) ||
+              u.role.toLowerCase().includes(q)
+            );
+          });
+
+          return (
+            <div className="grid gap-6">
+              {/* Summary Row */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div className="rounded-2xl border border-[#eae0d0] bg-white p-5">
+                  <p className="text-xs font-bold text-[#6e5357]">Total Terdaftar &amp; Aktif</p>
+                  <p className="mt-1.5 text-2xl font-extrabold text-[#2d0a10] tabular-nums">
+                    {enrichedUsers.length}
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-[#eae0d0] bg-white p-5">
+                  <p className="text-xs font-bold text-[#246047]">Pengguna Gratis</p>
+                  <p className="mt-1.5 text-2xl font-extrabold text-[#246047] tabular-nums">
+                    {freeCount}
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-[#e3cc98] bg-[#fbf3e2] p-5">
+                  <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[#9a7414]">
+                    <Crown className="h-3.5 w-3.5" />
+                    Member Full Akses
+                  </p>
+                  <p className="mt-1.5 text-2xl font-extrabold text-[#6b1420] tabular-nums">
+                    {fullCount}
+                  </p>
+                </div>
+              </div>
+
+              {/* Filter + Search Bar */}
+              <div className="grid gap-4 rounded-2xl border border-[#eae0d0] bg-white p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-lg font-extrabold text-[#2d0a10]">
+                      Daftar Pengguna Terverifikasi
+                    </h2>
+                    <p className="mt-0.5 text-xs text-[#6e5357]">
+                      Semua akun yang sudah melewati aktivasi email atau login Google otomatis tercatat di sini.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleRefreshUsersList}
+                    disabled={usersRefreshing}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#eae0d0] bg-[#fbf8f3] px-3 text-xs font-bold text-[#6b1420] hover:bg-[#f6ebc8] disabled:opacity-60 whitespace-nowrap"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${usersRefreshing ? 'animate-spin' : ''}`} />
+                    {usersRefreshing ? 'Memuat...' : 'Muat ulang'}
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#eae0d0] pt-4">
+                  <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[#eae0d0] bg-[#fbf8f3] p-1">
+                    {(
+                      [
+                        { id: 'all', label: `Semua (${enrichedUsers.length})` },
+                        { id: 'free', label: `Gratis (${freeCount})` },
+                        { id: 'full', label: `Full Akses (${fullCount})` },
+                      ] as const
+                    ).map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setUserFilter(tab.id)}
+                        className={`h-8 rounded-lg px-3 text-xs font-bold transition-colors whitespace-nowrap ${
+                          userFilter === tab.id
+                            ? 'bg-white text-[#6b1420] shadow-xs'
+                            : 'text-[#6e5357] hover:text-[#2d0a10]'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex h-10 w-full items-center gap-2 rounded-lg border border-[#dfd2bd] bg-[#fbf8f3] px-3 focus-within:border-[#6b1420] sm:w-72">
+                    <Search className="h-4 w-4 shrink-0 text-[#8c7275]" />
+                    <input
+                      type="search"
+                      value={userSearch}
+                      onChange={(e) => setUserSearch(e.target.value)}
+                      placeholder="Cari nama atau email..."
+                      className="w-full min-w-0 bg-transparent text-xs text-[#2d0a10] placeholder:text-[#8c7275] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                {userListError && (
+                  <p role="alert" className="rounded-lg bg-[#fff0f2] px-3 py-2 text-xs font-medium text-[#932e4c]">
+                    {userListError}
+                  </p>
+                )}
+
+                {filteredUsers.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-[#eae0d0] bg-[#fbf8f3] px-5 py-10 text-center text-xs text-[#6e5357]">
+                    {enrichedUsers.length === 0
+                      ? 'Belum ada data pengguna terverifikasi yang tersimpan di cloud.'
+                      : 'Tidak ada pengguna yang cocok dengan filter atau pencarian saat ini.'}
+                  </div>
+                ) : (
+                  <div className="grid gap-2.5">
+                    {filteredUsers.map((u) => {
+                      const joinedStr = u.createdAtMs
+                        ? new Date(u.createdAtMs).toLocaleDateString('id-ID', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                          })
+                        : 'Baru';
+                      const isRowBusy = userBusyUid === u.uid;
+
+                      return (
+                        <div
+                          key={u.uid}
+                          className="flex flex-col justify-between gap-3 rounded-xl border border-[#eae0d0] bg-[#fbf8f3] p-4 sm:flex-row sm:items-center"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2 text-xs">
+                              <span className="font-extrabold text-[#2d0a10]">
+                                {u.name}
+                              </span>
+                              <span aria-hidden="true" className="text-[#8c7275]">·</span>
+                              <span className="inline-flex items-center gap-1 font-semibold text-[#246047]">
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                Aktif ({u.authProvider === 'google' ? 'Google' : 'Email'})
+                              </span>
+                              <span aria-hidden="true" className="text-[#8c7275]">·</span>
+                              {u.isAdminRow ? (
+                                <span className="font-bold text-[#6b1420]">Admin</span>
+                              ) : u.isFull ? (
+                                <span className="inline-flex items-center gap-1 font-bold text-[#9a7414]">
+                                  <Crown className="h-3.5 w-3.5" />
+                                  Full Akses
+                                </span>
+                              ) : (
+                                <span className="font-bold text-[#6e5357]">Gratis</span>
+                              )}
+                            </div>
+
+                            <p className="mt-1 break-all text-xs font-semibold text-[#4d2c31]">
+                              {u.email}
+                            </p>
+
+                            <p className="mt-1 text-[11px] text-[#6e5357] tabular-nums">
+                              Daftar {joinedStr} · {u.completedLessonsCount} materi selesai
+                              {u.role ? ` · ${u.role}` : ''}
+                              {u.city ? ` · ${u.city}` : ''}
+                            </p>
+                          </div>
+
+                          {!u.isAdminRow && (
+                            <div className="flex items-center gap-2 shrink-0">
+                              {u.isFull ? (
+                                <button
+                                  type="button"
+                                  disabled={isRowBusy}
+                                  onClick={() => handleQuickRevokeUser(u)}
+                                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#eae0d0] bg-white px-3 text-xs font-bold text-[#932e4c] hover:bg-[#fff0f2] disabled:opacity-60 whitespace-nowrap"
+                                >
+                                  {isRowBusy ? 'Memproses...' : 'Kembalikan ke Gratis'}
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={isRowBusy}
+                                  onClick={() => handleQuickGrantUser(u)}
+                                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#6b1420] px-3.5 text-xs font-bold text-white shadow-xs hover:bg-[#510d16] disabled:opacity-60 whitespace-nowrap"
+                                >
+                                  <Crown className="h-3.5 w-3.5 text-[#e3bc55]" />
+                                  {isRowBusy ? 'Memproses...' : 'Aktifkan Full Akses'}
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })()
       ) : (
-        /* TAB 3: Full Access Member Whitelist */
+        /* TAB 4: Full Access Member Whitelist */
         <div className="grid gap-8 lg:grid-cols-[1.05fr_1fr] lg:items-start">
           <form
             onSubmit={handleGrantFullAccess}
@@ -1372,12 +1669,12 @@ export function AdminView({
                 Aktifkan Member Full Akses
               </h2>
               <p className="mt-1 text-xs leading-relaxed text-[#6e5357]">
-                Masukkan email Google pembeli yang sudah menyelesaikan pembayaran di Lynk.id. Saat pembeli login dengan Google menggunakan email tersebut, seluruh kelas dan 9 kategori Produk Digital otomatis terbuka.
+                Masukkan email pembeli yang sudah menyelesaikan pembayaran di Lynk.id. Saat pembeli masuk menggunakan email tersebut (baik Google maupun Email teraktivasi), seluruh kelas dan 9 kategori Produk Digital otomatis terbuka.
               </p>
             </div>
 
             <label className="grid gap-1.5 text-xs font-semibold text-[#2d0a10]">
-              Email Google Pembeli
+              Email Pembeli
               <input
                 type="email"
                 required
@@ -1430,7 +1727,7 @@ export function AdminView({
 
           <div className="grid gap-3 rounded-2xl border border-[#eae0d0] bg-white p-5">
             <h3 className="text-base font-extrabold text-[#2d0a10]">
-              Daftar Member Full Akses ({fullAccessMembers.length})
+              Daftar Whitelist Full Akses ({fullAccessMembers.length})
             </h3>
             {fullAccessMembers.length === 0 ? (
               <p className="text-xs leading-relaxed text-[#6e5357]">

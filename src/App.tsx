@@ -50,9 +50,11 @@ import {
   fetchFirestoreCatalogItems,
   fetchFirestoreCourses,
   fetchFullAccessMembers,
+  fetchRegisteredUsers,
   loadCloudUserAccount,
   syncCloudUserAccount,
   type FullAccessMemberItem,
+  type RegisteredUserItem,
 } from './utils/firebaseContent';
 import {
   DEFAULT_MEMBER_PROFILE,
@@ -126,7 +128,9 @@ export default function App() {
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [isFirebaseAdmin, setIsFirebaseAdmin] = useState(false);
   const [hasPaidFullAccess, setHasPaidFullAccess] = useState(false);
+  const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null);
   const [fullAccessMembers, setFullAccessMembers] = useState<FullAccessMemberItem[]>([]);
+  const [registeredUsers, setRegisteredUsers] = useState<RegisteredUserItem[]>([]);
   const [customCourses, setCustomCourses] = useState<CourseItem[]>([]);
   const [customCatalogItems, setCustomCatalogItems] = useState<CatalogResourceItem[]>([]);
 
@@ -151,6 +155,15 @@ export default function App() {
       setFullAccessMembers(list);
     } catch {
       setFullAccessMembers([]);
+    }
+  }
+
+  async function refreshRegisteredUsers() {
+    try {
+      const list = await fetchRegisteredUsers();
+      setRegisteredUsers(list);
+    } catch {
+      setRegisteredUsers([]);
     }
   }
 
@@ -183,7 +196,9 @@ export default function App() {
   const [member, setMember] = useState<MemberUser | null>(() => {
     try {
       const raw = localStorage.getItem('rb_member_session');
-      return raw ? (JSON.parse(raw) as MemberUser) : null;
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as MemberUser;
+      return parsed.authSource === 'google' || parsed.authSource === 'email' ? parsed : null;
     } catch {
       return null;
     }
@@ -191,8 +206,11 @@ export default function App() {
   const [memberProfile, setMemberProfile] = useState<MemberProfile>(() => {
     try {
       const raw = localStorage.getItem('rb_member_session');
-      const parsed = raw ? (JSON.parse(raw) as MemberUser) : null;
-      return parsed ? loadMemberProfile(parsed.id) : { ...DEFAULT_MEMBER_PROFILE };
+      if (!raw) return { ...DEFAULT_MEMBER_PROFILE };
+      const parsed = JSON.parse(raw) as MemberUser;
+      return parsed && (parsed.authSource === 'google' || parsed.authSource === 'email')
+        ? loadMemberProfile(parsed.id)
+        : { ...DEFAULT_MEMBER_PROFILE };
     } catch {
       return { ...DEFAULT_MEMBER_PROFILE };
     }
@@ -287,91 +305,151 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
+  async function activateVerifiedFirebaseUser(user: FirebaseUser) {
+    setPendingVerificationEmail(null);
+
+    let adminStatus = false;
+    try {
+      adminStatus = await checkIsAdminUser(user);
+      setIsFirebaseAdmin(adminStatus);
+    } catch {
+      setIsFirebaseAdmin(false);
+    }
+
+    if (adminStatus) {
+      void refreshFullAccessMembers();
+      void refreshRegisteredUsers();
+    } else {
+      setFullAccessMembers([]);
+      setRegisteredUsers([]);
+    }
+
+    if (user.emailVerified && user.email) {
+      try {
+        const paid = await checkUserHasFullAccess(user.email);
+        setHasPaidFullAccess(paid);
+      } catch {
+        setHasPaidFullAccess(false);
+      }
+    } else {
+      setHasPaidFullAccess(false);
+    }
+
+    try {
+      const localProfile = loadMemberProfile(user.uid);
+      const cloudAccount = await loadCloudUserAccount(user.uid);
+      const resolvedName =
+        cloudAccount?.name ||
+        user.displayName?.trim() ||
+        user.email?.split('@')[0] ||
+        'Anggota Mesin Digital';
+      const resolvedEmail = (
+        user.email ||
+        cloudAccount?.email ||
+        ''
+      ).toLowerCase();
+      const mergedProfile: MemberProfile = cloudAccount?.profile
+        ? {
+            ...localProfile,
+            ...cloudAccount.profile,
+          }
+        : localProfile;
+
+      if (cloudAccount?.profile) {
+        saveMemberProfile(user.uid, mergedProfile);
+      }
+
+      const authProvider: 'google' | 'password' = user.providerData.some(
+        (p) => p.providerId === 'google.com'
+      )
+        ? 'google'
+        : 'password';
+
+      let localLessons: string[] = [];
+      try {
+        const rawLessons = localStorage.getItem(`rb_lessons_${user.uid}`);
+        localLessons = rawLessons ? (JSON.parse(rawLessons) as string[]) : [];
+      } catch {
+        localLessons = [];
+      }
+
+      const mergedLessons = Array.from(
+        new Set([...(cloudAccount?.completedLessons ?? []), ...localLessons])
+      );
+
+      if (
+        resolvedEmail &&
+        (!cloudAccount ||
+          cloudAccount.emailVerified !== true ||
+          cloudAccount.authProvider !== authProvider)
+      ) {
+        void syncCloudUserAccount(user.uid, {
+          name: resolvedName,
+          email: resolvedEmail,
+          emailVerified: true,
+          authProvider,
+          profile: mergedProfile,
+          completedLessons: mergedLessons,
+        }).catch(() => {
+          // Keep session smooth even if cloud write fails transiently
+        });
+      }
+
+      const verifiedMember: MemberUser = {
+        id: user.uid,
+        name: resolvedName,
+        email: resolvedEmail,
+        joinedAt: 'Hari ini',
+        avatarDataUrl: localProfile.avatarDataUrl || user.photoURL || undefined,
+        authSource: authProvider === 'google' ? 'google' : 'email',
+      };
+      setMember(verifiedMember);
+      setMemberProfile(mergedProfile);
+      localStorage.setItem('rb_member_session', JSON.stringify(verifiedMember));
+
+      if (mergedLessons.length > 0) {
+        const nextSet = new Set(mergedLessons);
+        setCompletedLessons(nextSet);
+        localStorage.setItem(
+          `rb_lessons_${user.uid}`,
+          JSON.stringify([...nextSet])
+        );
+      }
+    } catch {
+      // Fallback cleanly to local session
+    } finally {
+      setAuthReady(true);
+    }
+  }
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);
       if (!user) {
+        setMember(null);
+        localStorage.removeItem('rb_member_session');
         setIsFirebaseAdmin(false);
         setHasPaidFullAccess(false);
         setFullAccessMembers([]);
+        setRegisteredUsers([]);
+        setPendingVerificationEmail(null);
         setAuthReady(true);
         return;
       }
 
-      let adminStatus = false;
-      try {
-        adminStatus = await checkIsAdminUser(user);
-        setIsFirebaseAdmin(adminStatus);
-      } catch {
+      if (!user.emailVerified) {
+        setMember(null);
+        localStorage.removeItem('rb_member_session');
         setIsFirebaseAdmin(false);
-      }
-
-      if (adminStatus) {
-        void refreshFullAccessMembers();
-      } else {
-        setFullAccessMembers([]);
-      }
-
-      if (user.emailVerified && user.email) {
-        try {
-          const paid = await checkUserHasFullAccess(user.email);
-          setHasPaidFullAccess(paid);
-        } catch {
-          setHasPaidFullAccess(false);
-        }
-      } else {
         setHasPaidFullAccess(false);
-      }
-
-      try {
-        const localProfile = loadMemberProfile(user.uid);
-        const cloudAccount = await loadCloudUserAccount(user.uid);
-        const resolvedName =
-          cloudAccount?.name ||
-          user.displayName?.trim() ||
-          user.email?.split('@')[0] ||
-          'Anggota Mesin Digital';
-        const resolvedEmail = (
-          cloudAccount?.email ||
-          user.email ||
-          ''
-        ).toLowerCase();
-        const mergedProfile: MemberProfile = cloudAccount?.profile
-          ? {
-              ...localProfile,
-              ...cloudAccount.profile,
-            }
-          : localProfile;
-
-        if (cloudAccount?.profile) {
-          saveMemberProfile(user.uid, mergedProfile);
-        }
-
-        const googleMember: MemberUser = {
-          id: user.uid,
-          name: resolvedName,
-          email: resolvedEmail,
-          joinedAt: 'Hari ini',
-          avatarDataUrl: localProfile.avatarDataUrl || user.photoURL || undefined,
-          authSource: 'google',
-        };
-        setMember(googleMember);
-        setMemberProfile(mergedProfile);
-        localStorage.setItem('rb_member_session', JSON.stringify(googleMember));
-
-        if (cloudAccount?.completedLessons && cloudAccount.completedLessons.length > 0) {
-          const nextSet = new Set(cloudAccount.completedLessons);
-          setCompletedLessons(nextSet);
-          localStorage.setItem(
-            `rb_lessons_${user.uid}`,
-            JSON.stringify([...nextSet])
-          );
-        }
-      } catch {
-        // Fallback cleanly to local session
-      } finally {
+        setFullAccessMembers([]);
+        setRegisteredUsers([]);
+        setPendingVerificationEmail((user.email || 'email-kamu').toLowerCase());
         setAuthReady(true);
+        return;
       }
+
+      await activateVerifiedFirebaseUser(user);
     });
 
     return () => unsubscribe();
@@ -422,8 +500,13 @@ export default function App() {
     setMember(syncedMember);
     setMemberProfile(existingProfile);
     localStorage.setItem('rb_member_session', JSON.stringify(syncedMember));
+    setPendingVerificationEmail(null);
     setAuthModalMode(null);
     if (message) setNotice(message);
+
+    if (auth.currentUser?.emailVerified) {
+      void activateVerifiedFirebaseUser(auth.currentUser);
+    }
   }
 
   function handleSaveMemberProfile(updates: {
@@ -433,40 +516,28 @@ export default function App() {
   }) {
     if (!member) return;
     const savedProfile = saveMemberProfile(member.id, updates.profile);
+    const verifiedEmail = (firebaseUser?.email || member.email).toLowerCase();
     const updatedMember: MemberUser = {
       ...member,
       name: updates.name,
-      email: updates.email,
+      email: verifiedEmail,
       avatarDataUrl: savedProfile.avatarDataUrl || undefined,
     };
     setMember(updatedMember);
     setMemberProfile(savedProfile);
     localStorage.setItem('rb_member_session', JSON.stringify(updatedMember));
 
-    try {
-      const accountsRaw = localStorage.getItem('rb_registered_accounts');
-      if (accountsRaw) {
-        const accounts = JSON.parse(accountsRaw) as Array<MemberUser & { password: string }>;
-        const nextAccounts = accounts.map((acc) =>
-          acc.id === member.id
-            ? {
-                ...acc,
-                name: updatedMember.name,
-                email: updatedMember.email,
-                avatarDataUrl: updatedMember.avatarDataUrl,
-              }
-            : acc
-        );
-        localStorage.setItem('rb_registered_accounts', JSON.stringify(nextAccounts));
-      }
-    } catch {
-      // Ignore storage parse issue
-    }
-
-    if (firebaseUser && member.id === firebaseUser.uid) {
+    if (firebaseUser && member.id === firebaseUser.uid && firebaseUser.emailVerified) {
+      const authProvider: 'google' | 'password' = firebaseUser.providerData.some(
+        (p) => p.providerId === 'google.com'
+      )
+        ? 'google'
+        : 'password';
       void syncCloudUserAccount(firebaseUser.uid, {
         name: updatedMember.name,
-        email: updatedMember.email,
+        email: verifiedEmail,
+        emailVerified: true,
+        authProvider,
         profile: savedProfile,
         completedLessons: [...completedLessons],
       }).catch(() => {
@@ -979,6 +1050,41 @@ export default function App() {
 
         {/* Main Content */}
         <main className="mx-auto w-full max-w-[1360px] px-4 py-6 sm:px-8 sm:py-8">
+          {pendingVerificationEmail && !member && (
+            <div
+              role="status"
+              className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e3cc98] bg-[#fbf3e2] px-4 py-3 text-xs text-[#4d2c31]"
+            >
+              <div>
+                <p className="font-extrabold text-[#2d0a10]">
+                  Aktivasi email diperlukan untuk {pendingVerificationEmail}
+                </p>
+                <p className="mt-0.5 text-[11px] text-[#6e5357]">
+                  Klik tautan aktivasi di kotak masuk emailmu (cek juga folder Spam), lalu tekan tombol Verifikasi Email.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setAuthModalMode('verify')}
+                  className="inline-flex h-9 items-center rounded-lg bg-[#6b1420] px-3.5 text-xs font-bold text-white hover:bg-[#510d16] whitespace-nowrap"
+                >
+                  Verifikasi Email
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void signOut(auth);
+                    setPendingVerificationEmail(null);
+                  }}
+                  className="inline-flex h-9 items-center rounded-lg border border-[#e3cc98] bg-white px-3 text-xs font-bold text-[#6e5357] hover:text-[#932e4c] whitespace-nowrap"
+                >
+                  Keluar
+                </button>
+              </div>
+            </div>
+          )}
+
           {notice && (
             <div
               role="status"
@@ -1085,8 +1191,10 @@ export default function App() {
               isAdmin={isFirebaseAdmin}
               customCourses={customCourses}
               customCatalogItems={customCatalogItems}
+              registeredUsers={registeredUsers}
               fullAccessMembers={fullAccessMembers}
               onRefreshCustomContent={refreshCustomContent}
+              onRefreshRegisteredUsers={refreshRegisteredUsers}
               onRefreshFullAccessMembers={refreshFullAccessMembers}
               onOpenCourse={(courseId) => navigateTo('explore', courseId)}
               onOpenCatalogSection={(secId) =>
@@ -1102,6 +1210,9 @@ export default function App() {
       {authModalMode && (
         <AuthModal
           initialMode={authModalMode}
+          pendingVerificationEmail={
+            authModalMode === 'verify' ? pendingVerificationEmail : null
+          }
           onClose={() => setAuthModalMode(null)}
           onSuccess={handleAuthSuccess}
         />

@@ -219,6 +219,13 @@
           "format": "email",
           "maxLength": 120
         },
+        "emailVerified": {
+          "type": "boolean"
+        },
+        "authProvider": {
+          "type": "string",
+          "enum": ["google", "password"]
+        },
         "nickname": {
           "type": "string",
           "maxLength": 30
