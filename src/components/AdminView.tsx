@@ -8,6 +8,7 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
+  Crown,
   ExternalLink,
   FolderPlus,
   KeyRound,
@@ -16,6 +17,7 @@ import {
   Plus,
   ShieldCheck,
   Trash2,
+  UserPlus,
   X,
 } from 'lucide-react';
 import {
@@ -35,7 +37,10 @@ import {
   createFirestoreCourse,
   deleteFirestoreCatalogItem,
   deleteFirestoreCourse,
+  grantFullAccessMember,
+  revokeFullAccessMember,
   updateFirestoreCourse,
+  type FullAccessMemberItem,
 } from '../utils/firebaseContent';
 import { getSafeHref } from '../utils/url';
 
@@ -45,7 +50,9 @@ interface AdminViewProps {
   isAdmin: boolean;
   customCourses: CourseItem[];
   customCatalogItems: CatalogResourceItem[];
+  fullAccessMembers: FullAccessMemberItem[];
   onRefreshCustomContent: () => Promise<void>;
+  onRefreshFullAccessMembers: () => Promise<void>;
   onOpenCourse: (courseId: string) => void;
   onOpenCatalogSection: (sectionId: string) => void;
   onNotify: (msg: string) => void;
@@ -80,7 +87,9 @@ export function AdminView({
   isAdmin,
   customCourses,
   customCatalogItems,
+  fullAccessMembers,
   onRefreshCustomContent,
+  onRefreshFullAccessMembers,
   onOpenCourse,
   onOpenCatalogSection,
   onNotify,
@@ -90,7 +99,7 @@ export function AdminView({
   const [copiedHost, setCopiedHost] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
 
-  const [adminTab, setAdminTab] = useState<'course' | 'ecourse'>('course');
+  const [adminTab, setAdminTab] = useState<'course' | 'ecourse' | 'members'>('course');
 
   // Interactive Course Form
   const [courseTitle, setCourseTitle] = useState('');
@@ -149,6 +158,13 @@ export function AdminView({
   const [itemBusy, setItemBusy] = useState(false);
   const [itemError, setItemError] = useState('');
   const [lastCreatedSectionId, setLastCreatedSectionId] = useState<string | null>(null);
+
+  // Full Access Member Form
+  const [memberEmail, setMemberEmail] = useState('');
+  const [memberNote, setMemberNote] = useState('');
+  const [memberBusy, setMemberBusy] = useState(false);
+  const [memberError, setMemberError] = useState('');
+  const [memberSuccess, setMemberSuccess] = useState('');
 
   async function handleAdminGoogleLogin() {
     setAuthError('');
@@ -440,6 +456,47 @@ export function AdminView({
     }
   }
 
+  async function handleGrantFullAccess(e: React.FormEvent) {
+    e.preventDefault();
+    if (!firebaseUser || !isAdmin) return;
+    setMemberError('');
+    setMemberSuccess('');
+    setMemberBusy(true);
+    try {
+      const granted = await grantFullAccessMember(
+        firebaseUser.uid,
+        memberEmail,
+        memberNote
+      );
+      await onRefreshFullAccessMembers();
+      setMemberEmail('');
+      setMemberNote('');
+      setMemberSuccess(`Akses penuh aktif untuk ${granted.email}.`);
+      onNotify(`Full Akses diberikan kepada ${granted.email}.`);
+    } catch (err) {
+      setMemberError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal menambahkan member Full Akses.'
+      );
+    } finally {
+      setMemberBusy(false);
+    }
+  }
+
+  async function handleRevokeFullAccess(memberItem: FullAccessMemberItem) {
+    if (!firebaseUser || !isAdmin) return;
+    setMemberError('');
+    setMemberSuccess('');
+    try {
+      await revokeFullAccessMember(memberItem.id);
+      await onRefreshFullAccessMembers();
+      onNotify(`Full Akses untuk ${memberItem.email} dicabut.`);
+    } catch {
+      setMemberError('Gagal mencabut status Full Akses.');
+    }
+  }
+
   const selectedSectionMeta =
     CATALOG_SECTIONS.find((s) => s.id === sectionId) ?? CATALOG_SECTIONS[0];
 
@@ -631,6 +688,20 @@ export function AdminView({
         >
           <FolderPlus className="h-4 w-4" />
           Input Produk ({customCatalogItems.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={adminTab === 'members'}
+          onClick={() => setAdminTab('members')}
+          className={`inline-flex h-10 items-center gap-2 rounded-lg px-4 text-xs font-bold transition-colors whitespace-nowrap ${
+            adminTab === 'members'
+              ? 'bg-[#6b1420] text-white'
+              : 'text-[#6e5357] hover:bg-[#fbf8f3]'
+          }`}
+        >
+          <Crown className="h-4 w-4" />
+          Member Full Akses ({fullAccessMembers.length})
         </button>
       </div>
 
@@ -1116,7 +1187,7 @@ export function AdminView({
             )}
           </div>
         </div>
-      ) : (
+      ) : adminTab === 'ecourse' ? (
         /* TAB 2: Categorized eCourse / Digital Catalog Item Input */
         <div className="grid gap-8 lg:grid-cols-[1.2fr_0.9fr] lg:items-start">
           <form
@@ -1283,6 +1354,116 @@ export function AdminView({
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        /* TAB 3: Full Access Member Whitelist */
+        <div className="grid gap-8 lg:grid-cols-[1.05fr_1fr] lg:items-start">
+          <form
+            onSubmit={handleGrantFullAccess}
+            className="grid gap-4 rounded-2xl border border-[#eae0d0] bg-white p-6"
+          >
+            <div>
+              <h2 className="text-lg font-extrabold text-[#2d0a10]">
+                Aktifkan Member Full Akses
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-[#6e5357]">
+                Masukkan email Google pembeli yang sudah menyelesaikan pembayaran di Lynk.id. Saat pembeli login dengan Google menggunakan email tersebut, seluruh kelas dan 9 kategori Produk Digital otomatis terbuka.
+              </p>
+            </div>
+
+            <label className="grid gap-1.5 text-xs font-semibold text-[#2d0a10]">
+              Email Google Pembeli
+              <input
+                type="email"
+                required
+                maxLength={120}
+                value={memberEmail}
+                onChange={(e) => {
+                  setMemberEmail(e.target.value);
+                  setMemberError('');
+                  setMemberSuccess('');
+                }}
+                placeholder="pembeli@gmail.com"
+                className="h-11 rounded-lg border border-[#dfd2bd] px-3 text-sm focus:border-[#6b1420] focus:outline-none"
+              />
+            </label>
+
+            <label className="grid gap-1.5 text-xs font-semibold text-[#2d0a10]">
+              Catatan pesanan (opsional)
+              <input
+                type="text"
+                maxLength={140}
+                value={memberNote}
+                onChange={(e) => setMemberNote(e.target.value)}
+                placeholder="Contoh: Order Lynk.id #1024 - Paket Full Akses"
+                className="h-11 rounded-lg border border-[#dfd2bd] px-3 text-sm focus:border-[#6b1420] focus:outline-none"
+              />
+            </label>
+
+            {memberError && (
+              <p role="alert" className="rounded-lg bg-[#fff0f2] px-3 py-2 text-xs font-medium text-[#932e4c]">
+                {memberError}
+              </p>
+            )}
+
+            {memberSuccess && (
+              <div className="flex items-center gap-2 rounded-xl bg-[#eaf6ee] px-4 py-3 text-xs font-bold text-[#246047]">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <span>{memberSuccess}</span>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={memberBusy}
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#6b1420] px-5 text-xs font-bold text-white shadow-xs hover:bg-[#510d16] disabled:opacity-60"
+            >
+              <UserPlus className="h-4 w-4 text-[#e3bc55]" />
+              {memberBusy ? 'Mengaktifkan...' : 'Aktifkan Full Akses'}
+            </button>
+          </form>
+
+          <div className="grid gap-3 rounded-2xl border border-[#eae0d0] bg-white p-5">
+            <h3 className="text-base font-extrabold text-[#2d0a10]">
+              Daftar Member Full Akses ({fullAccessMembers.length})
+            </h3>
+            {fullAccessMembers.length === 0 ? (
+              <p className="text-xs leading-relaxed text-[#6e5357]">
+                Belum ada email pembeli yang ditambahkan. Pengguna yang mendaftar gratis tanpa email di daftar ini hanya bisa mengakses E-Course KELAS EDITING TIKTOK dan 3 kategori Produk Digital gratis.
+              </p>
+            ) : (
+              <div className="grid gap-2.5">
+                {fullAccessMembers.map((m) => (
+                  <div
+                    key={m.id}
+                    className="flex items-start justify-between gap-3 rounded-xl border border-[#eae0d0] bg-[#fbf8f3] p-3.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#246047]">
+                        <Crown className="h-3 w-3 text-[#9a7414]" />
+                        Full Akses Aktif
+                      </p>
+                      <p className="mt-0.5 truncate text-sm font-extrabold text-[#2d0a10]">
+                        {m.email}
+                      </p>
+                      {m.note && (
+                        <p className="mt-0.5 text-[11px] text-[#6e5357]">{m.note}</p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRevokeFullAccess(m)}
+                      aria-label={`Cabut akses ${m.email}`}
+                      title="Cabut Full Akses"
+                      className="inline-grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-[#eae0d0] bg-white text-[#932e4c] hover:bg-[#fff0f2]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 ))}
               </div>

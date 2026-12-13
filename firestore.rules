@@ -191,6 +191,16 @@ service cloud.firestore {
       && data.updatedAt is timestamp;
     }
 
+    function isValidFullAccessMember(data) {
+      return data.keys().hasAll(['id', 'email', 'note', 'grantedBy', 'createdAt'])
+      && data.keys().hasOnly(['id', 'email', 'note', 'grantedBy', 'createdAt'])
+      && isValidId(data.id)
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
+      && data.note is string && data.note.size() <= 140
+      && data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128
+      && data.createdAt is timestamp;
+    }
+
     // 4. Collection Rules
     match /courses/{courseId} {
       allow get: if isValidId(courseId);
@@ -303,6 +313,24 @@ service cloud.firestore {
           'updatedAt'
         ]);
       allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    match /fullAccessMembers/{memberKey} {
+      allow get: if isValidId(memberKey) && (
+        isAdmin() ||
+        (isVerifiedUser() && resource != null && existing().email == request.auth.token.email.lower())
+      );
+      allow list: if isAdmin() || (
+        isVerifiedUser() && resource.data.email == request.auth.token.email.lower()
+      );
+      allow create: if isAdmin()
+        && isValidId(memberKey)
+        && isValidFullAccessMember(incoming())
+        && incoming().id == memberKey
+        && incoming().grantedBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(memberKey);
     }
   }
 }

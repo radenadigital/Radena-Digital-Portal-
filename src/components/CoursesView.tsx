@@ -6,6 +6,7 @@ import {
   BookOpen,
   CheckCircle2,
   Clock,
+  Crown,
   ExternalLink,
   Lock,
   Pencil,
@@ -21,6 +22,11 @@ import {
   type CourseItem,
   type LessonItem,
 } from '../data/catalog';
+import {
+  UPGRADE_FULL_ACCESS_URL,
+  canAccessCourse,
+  isCourseFree,
+} from '../utils/access';
 import {
   createFirestoreCourse,
   deleteFirestoreCourse,
@@ -40,6 +46,7 @@ interface CoursesViewProps {
   query: string;
   onClearQuery: () => void;
   member: MemberUser | null;
+  hasFullAccess?: boolean;
   completedLessons: Set<string>;
   selectedCourseId: string | null;
   selectedLessonId: string | null;
@@ -84,6 +91,8 @@ export function CourseGrid({
   courses,
   completedLessons,
   onOpenCourse,
+  member = null,
+  hasFullAccess = false,
   canManageCourses = false,
   onEditCourse,
   onDeleteCourse,
@@ -91,6 +100,8 @@ export function CourseGrid({
   courses: CourseItem[];
   completedLessons: Set<string>;
   onOpenCourse: (courseId: string) => void;
+  member?: MemberUser | null;
+  hasFullAccess?: boolean;
   canManageCourses?: boolean;
   onEditCourse?: (course: CourseItem) => void;
   onDeleteCourse?: (course: CourseItem) => void;
@@ -105,6 +116,8 @@ export function CourseGrid({
         const moduleCount = new Set(
           course.lessons.map((l) => l.module?.trim()).filter(Boolean)
         ).size;
+        const freeCourse = isCourseFree(course);
+        const unlocked = canAccessCourse(course, member, hasFullAccess);
 
         return (
           <article
@@ -127,7 +140,14 @@ export function CourseGrid({
                 <span aria-hidden="true">·</span>
                 <span>{course.level}</span>
                 <span aria-hidden="true">·</span>
-                <span className="text-[#246047]">Gratis</span>
+                {freeCourse ? (
+                  <span className="text-[#246047]">Gratis</span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 font-bold text-[#9a7414]">
+                    <Crown className="h-3 w-3" />
+                    Full Akses
+                  </span>
+                )}
               </div>
 
               <h3 className="mt-2 text-lg font-extrabold tracking-tight text-[#2d0a10]">
@@ -196,9 +216,22 @@ export function CourseGrid({
                     type="button"
                     onClick={() => onOpenCourse(course.id)}
                     aria-label={`Buka ${course.title}`}
-                    className="inline-grid h-8 w-8 place-items-center rounded-lg bg-[#f8ecee] text-[#6b1420] transition-colors duration-150 hover:bg-[#f1dce0]"
+                    title={
+                      !freeCourse && (!member || !unlocked)
+                        ? 'Kelas khusus Member Full Akses'
+                        : `Buka ${course.title}`
+                    }
+                    className={`inline-grid h-8 w-8 place-items-center rounded-lg transition-colors duration-150 ${
+                      !freeCourse && member && !unlocked
+                        ? 'bg-[#fbf3e2] text-[#9a7414] hover:bg-[#f6ebc8]'
+                        : 'bg-[#f8ecee] text-[#6b1420] hover:bg-[#f1dce0]'
+                    }`}
                   >
-                    <ArrowRight className="h-4 w-4" />
+                    {!freeCourse && (!member || !unlocked) ? (
+                      <Lock className="h-3.5 w-3.5" />
+                    ) : (
+                      <ArrowRight className="h-4 w-4" />
+                    )}
                   </button>
                 </div>
               </div>
@@ -365,6 +398,7 @@ export function CoursesView({
   query,
   onClearQuery,
   member,
+  hasFullAccess = false,
   completedLessons,
   selectedCourseId,
   selectedLessonId,
@@ -522,6 +556,8 @@ export function CoursesView({
     : null;
 
   if (selectedCourse) {
+    const freeCourse = isCourseFree(selectedCourse);
+    const courseUnlocked = canAccessCourse(selectedCourse, member, hasFullAccess);
     const activeLesson =
       selectedCourse.lessons.find((l) => l.id === selectedLessonId) ??
       selectedCourse.lessons[0] ??
@@ -698,7 +734,10 @@ export function CoursesView({
               <span aria-hidden="true">·</span>
               <span>{selectedCourse.level}</span>
               <span aria-hidden="true">·</span>
-              <span>Gratis</span>
+              <span className={freeCourse ? 'text-[#246047]' : 'inline-flex items-center gap-1 text-[#9a7414]'}>
+                {!freeCourse && <Crown className="h-3.5 w-3.5" />}
+                {freeCourse ? 'Gratis' : 'Full Akses'}
+              </span>
             </div>
             <h1 className="mt-2.5 text-3xl font-extrabold tracking-tight text-[#2d0a10] sm:text-4xl">
               {selectedCourse.title}
@@ -836,7 +875,7 @@ export function CoursesView({
                                 </small>
                               </span>
                               {!isAdmin &&
-                                (member ? (
+                                (member && courseUnlocked ? (
                                   <ArrowRight className="h-4 w-4 text-[#6b1420]" />
                                 ) : (
                                   <Lock className="h-4 w-4 text-[#8c7275]" />
@@ -876,7 +915,7 @@ export function CoursesView({
           </section>
 
           <div>
-            {member && activeLesson ? (
+            {member && courseUnlocked && activeLesson ? (
               <LessonReader
                 course={selectedCourse}
                 lesson={activeLesson}
@@ -890,24 +929,68 @@ export function CoursesView({
                     : null
                 }
               />
+            ) : member && !courseUnlocked ? (
+              <div className="grid justify-items-center gap-3.5 rounded-2xl border border-[#e3cc98] bg-[#fbf3e2] px-6 py-12 text-center">
+                <div className="grid h-12 w-12 place-items-center rounded-xl bg-[#6b1420] text-[#e3bc55] shadow-xs">
+                  <Crown className="h-6 w-6" />
+                </div>
+                <h3 className="text-xl font-extrabold text-[#2d0a10]">
+                  Kelas Khusus Member Full Akses
+                </h3>
+                <p className="max-w-md text-sm leading-relaxed text-[#4d2c31]">
+                  Pendaftaran gratis saat ini hanya membuka akses untuk{' '}
+                  <strong className="text-[#6b1420]">E-Course KELAS EDITING TIKTOK</strong>.
+                  Upgrade ke Full Akses untuk membuka kelas{' '}
+                  <strong className="text-[#2d0a10]">{selectedCourse.title}</strong> beserta
+                  seluruh materi, video tutorial, dan semua produk digital.
+                </p>
+                <a
+                  href={UPGRADE_FULL_ACCESS_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-1 inline-flex h-11 items-center gap-2 rounded-lg bg-[#6b1420] px-5 text-xs font-extrabold text-white shadow-xs transition-colors hover:bg-[#510d16] whitespace-nowrap"
+                >
+                  Dapatkan Full Akses Sekarang
+                  <ExternalLink className="h-4 w-4 text-[#e3bc55]" />
+                </a>
+                <p className="max-w-sm text-[11px] leading-relaxed text-[#6e5357]">
+                  Sudah membeli Full Akses? Pastikan kamu masuk dengan Google menggunakan email yang dipakai saat pemesanan agar kelas terbuka otomatis.
+                </p>
+              </div>
             ) : (
               <div className="grid justify-items-center gap-3 rounded-2xl border border-[#eae0d0] bg-white px-6 py-12 text-center">
                 <Sparkles className="h-7 w-7 text-[#9a7414]" />
                 <h3 className="text-lg font-extrabold text-[#2d0a10]">
-                  Kelas gratis untuk anggota
+                  {freeCourse
+                    ? 'Kelas gratis untuk anggota'
+                    : 'Kelas khusus anggota Full Akses'}
                 </h3>
                 <p className="max-w-sm text-sm leading-relaxed text-[#6e5357]">
-                  Buat akun gratis atau masuk sebagai Anggota Demo untuk membuka semua
-                  materi bacaan, latihan singkat, dan menyimpan progresmu.
+                  {freeCourse
+                    ? 'Daftar gratis atau masuk dengan akunmu untuk membuka semua materi dan menyimpan progres belajar di E-Course KELAS EDITING TIKTOK.'
+                    : 'Masuk terlebih dahulu atau beli paket Full Akses untuk membuka kelas ini beserta seluruh koleksi produk digital.'}
                 </p>
-                <button
-                  type="button"
-                  onClick={onRequireSignup}
-                  className="mt-2 inline-flex h-10 items-center gap-2 rounded-lg bg-[#6b1420] px-4 text-xs font-bold text-white shadow-xs hover:bg-[#510d16] whitespace-nowrap"
-                >
-                  Masuk atau daftar gratis
-                  <ArrowRight className="h-4 w-4" />
-                </button>
+                <div className="mt-2 flex flex-wrap items-center justify-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={onRequireSignup}
+                    className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#6b1420] px-4 text-xs font-bold text-white shadow-xs hover:bg-[#510d16] whitespace-nowrap"
+                  >
+                    Masuk atau daftar gratis
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                  {!freeCourse && (
+                    <a
+                      href={UPGRADE_FULL_ACCESS_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#e3cc98] bg-[#fbf3e2] px-4 text-xs font-extrabold text-[#6b1420] hover:bg-[#f6ebc8] whitespace-nowrap"
+                    >
+                      Beli Full Akses
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -1131,6 +1214,8 @@ export function CoursesView({
               courses={filteredCourses}
               completedLessons={completedLessons}
               onOpenCourse={(id) => onSelectCourse(id)}
+              member={member}
+              hasFullAccess={hasFullAccess}
               canManageCourses={canManageCourses}
               onEditCourse={openEditCourseModal}
               onDeleteCourse={openDeleteCourseModal}

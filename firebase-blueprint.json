@@ -275,6 +275,39 @@
         }
       },
       "required": ["uid", "name", "email", "createdAt", "updatedAt"]
+    },
+    "FullAccessMember": {
+      "title": "FullAccessMember",
+      "description": "Paid member granted Full Akses by an admin after purchase.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "email", "note", "grantedBy", "createdAt"]
     }
   },
   "firestore": {
@@ -301,6 +334,12 @@
         "$ref": "#/entities/UserAccount"
       },
       "description": "Private member account profile and completed lessons isolated per owner."
+    },
+    "/fullAccessMembers/{memberKey}": {
+      "schema": {
+        "$ref": "#/entities/FullAccessMember"
+      },
+      "description": "Paid Full Akses member directory managed by admins; each verified user may query only their own email record."
     }
   }
 }

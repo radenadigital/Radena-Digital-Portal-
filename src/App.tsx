@@ -10,8 +10,11 @@ import {
   BookOpen,
   ChevronDown,
   Compass,
+  Crown,
+  ExternalLink,
   GraduationCap,
   HelpCircle,
+  Lock,
   LogOut,
   Menu,
   Package,
@@ -35,11 +38,15 @@ import {
   type CourseItem,
 } from './data/catalog';
 import { auth, checkIsAdminUser } from './firebase';
+import { UPGRADE_FULL_ACCESS_URL, isProductSectionFree } from './utils/access';
 import {
+  checkUserHasFullAccess,
   fetchFirestoreCatalogItems,
   fetchFirestoreCourses,
+  fetchFullAccessMembers,
   loadCloudUserAccount,
   syncCloudUserAccount,
+  type FullAccessMemberItem,
 } from './utils/firebaseContent';
 import {
   DEFAULT_MEMBER_PROFILE,
@@ -103,8 +110,12 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [isFirebaseAdmin, setIsFirebaseAdmin] = useState(false);
+  const [hasPaidFullAccess, setHasPaidFullAccess] = useState(false);
+  const [fullAccessMembers, setFullAccessMembers] = useState<FullAccessMemberItem[]>([]);
   const [customCourses, setCustomCourses] = useState<CourseItem[]>([]);
   const [customCatalogItems, setCustomCatalogItems] = useState<CatalogResourceItem[]>([]);
+
+  const hasFullAccess = isFirebaseAdmin || hasPaidFullAccess;
 
   async function refreshCustomContent() {
     try {
@@ -116,6 +127,15 @@ export default function App() {
       setCustomCatalogItems(catalogList);
     } catch {
       // Ignore transient load error
+    }
+  }
+
+  async function refreshFullAccessMembers() {
+    try {
+      const list = await fetchFullAccessMembers();
+      setFullAccessMembers(list);
+    } catch {
+      setFullAccessMembers([]);
     }
   }
 
@@ -257,15 +277,35 @@ export default function App() {
       setFirebaseUser(user);
       if (!user) {
         setIsFirebaseAdmin(false);
+        setHasPaidFullAccess(false);
+        setFullAccessMembers([]);
         setAuthReady(true);
         return;
       }
 
+      let adminStatus = false;
       try {
-        const adminStatus = await checkIsAdminUser(user);
+        adminStatus = await checkIsAdminUser(user);
         setIsFirebaseAdmin(adminStatus);
       } catch {
         setIsFirebaseAdmin(false);
+      }
+
+      if (adminStatus) {
+        void refreshFullAccessMembers();
+      } else {
+        setFullAccessMembers([]);
+      }
+
+      if (user.emailVerified && user.email) {
+        try {
+          const paid = await checkUserHasFullAccess(user.email);
+          setHasPaidFullAccess(paid);
+        } catch {
+          setHasPaidFullAccess(false);
+        }
+      } else {
+        setHasPaidFullAccess(false);
       }
 
       try {
@@ -647,6 +687,12 @@ export default function App() {
                           {sec.code}
                         </span>
                         <span className="truncate">{sec.name}</span>
+                        {!isProductSectionFree(sec.id) && !hasFullAccess && (
+                          <Lock
+                            className="h-3 w-3 shrink-0 text-[#9a7414]"
+                            aria-label="Khusus Member Full Akses"
+                          />
+                        )}
                         <span className="font-mono-code ml-auto text-[11px] text-[#8c7275] tabular-nums">
                           {sectionCountsMap.get(sec.id) ?? sec.count}
                         </span>
@@ -769,28 +815,50 @@ export default function App() {
         <div className="mt-auto pt-6">
           <div className="side-promo rounded-[13px] border border-[#e3cc98] bg-[#fbf3e2] p-4">
             <div className="mb-2.5 grid h-8 w-8 place-items-center rounded-lg bg-[#6b1420] text-[#e3bc55] shadow-xs">
-              <Sparkles className="h-4 w-4" />
+              {member && !hasFullAccess ? (
+                <Crown className="h-4 w-4" />
+              ) : (
+                <Sparkles className="h-4 w-4" />
+              )}
             </div>
             <strong className="block text-xs font-extrabold text-[#2d0a10]">
-              {member ? 'Progres belajarmu' : 'Akses seluruh kategori'}
+              {member
+                ? hasFullAccess
+                  ? 'Progres belajarmu'
+                  : 'Paket Gratis Aktif'
+                : 'Akses kelas & produk'}
             </strong>
             <p className="mt-1 text-[11px] leading-relaxed text-[#6e5357]">
               {member
-                ? totalLessonsCount > 0
-                  ? `${completedLessons.size} dari ${totalLessonsCount} pelajaran selesai.`
-                  : 'Belum ada kelas aktif saat ini.'
-                : 'Masuk gratis untuk membuka tautan dan materi dari 9 kategori.'}
+                ? hasFullAccess
+                  ? totalLessonsCount > 0
+                    ? `${completedLessons.size} dari ${totalLessonsCount} pelajaran selesai.`
+                    : 'Akses penuh ke seluruh kelas dan 9 kategori aktif.'
+                  : 'Terbatas ke E-Course Editing TikTok & 3 kategori produk. Upgrade untuk Full Akses.'
+                : 'Daftar gratis untuk 1 kelas & 3 kategori pilihan, atau beli Full Akses.'}
             </p>
-            <button
-              type="button"
-              onClick={() =>
-                member ? navigateTo('learning') : setAuthModalMode('signup')
-              }
-              className="mt-3 inline-flex items-center gap-1.5 text-xs font-extrabold text-[#6b1420] hover:underline whitespace-nowrap"
-            >
-              {member ? 'Lihat progres' : 'Daftar gratis'}
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
+            {member && !hasFullAccess ? (
+              <a
+                href={UPGRADE_FULL_ACCESS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 inline-flex items-center gap-1.5 text-xs font-extrabold text-[#6b1420] hover:underline whitespace-nowrap"
+              >
+                Upgrade Full Akses
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={() =>
+                  member ? navigateTo('learning') : setAuthModalMode('signup')
+                }
+                className="mt-3 inline-flex items-center gap-1.5 text-xs font-extrabold text-[#6b1420] hover:underline whitespace-nowrap"
+              >
+                {member ? 'Lihat progres' : 'Daftar gratis'}
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
 
           <small className="mt-4 block px-1 text-[11px] text-[#8c7275]">
@@ -922,6 +990,7 @@ export default function App() {
                 handleSelectProductSection(selectedSection, subIdx)
               }
               member={member}
+              hasFullAccess={hasFullAccess}
               onInspectCatalogItem={(item) => setInspectItem(item)}
               onRequireLogin={() => setAuthModalMode('login')}
               onNavigateCourses={() => navigateTo('explore')}
@@ -934,6 +1003,7 @@ export default function App() {
               query={courseQuery}
               onClearQuery={() => setCourseQuery('')}
               member={member}
+              hasFullAccess={hasFullAccess}
               completedLessons={completedLessons}
               selectedCourseId={selectedCourseId}
               selectedLessonId={selectedLessonId}
@@ -955,6 +1025,7 @@ export default function App() {
             <MyLearningView
               courses={allCourses}
               member={member}
+              hasFullAccess={hasFullAccess}
               completedLessons={completedLessons}
               onLogin={() => setAuthModalMode('login')}
               onExploreCourses={() => navigateTo('explore')}
@@ -966,6 +1037,8 @@ export default function App() {
           {activeTab === 'account' && (
             <AccountView
               member={member}
+              hasFullAccess={hasFullAccess}
+              isAdmin={isFirebaseAdmin}
               profile={memberProfile}
               completedLessonsCount={completedLessons.size}
               onSaveProfile={handleSaveMemberProfile}
@@ -985,7 +1058,9 @@ export default function App() {
               isAdmin={isFirebaseAdmin}
               customCourses={customCourses}
               customCatalogItems={customCatalogItems}
+              fullAccessMembers={fullAccessMembers}
               onRefreshCustomContent={refreshCustomContent}
+              onRefreshFullAccessMembers={refreshFullAccessMembers}
               onOpenCourse={(courseId) => navigateTo('explore', courseId)}
               onOpenCatalogSection={(secId) =>
                 navigateTo('products', null, null, secId)
@@ -1008,6 +1083,7 @@ export default function App() {
       <CatalogItemModal
         item={inspectItem}
         member={member}
+        hasFullAccess={hasFullAccess}
         onClose={() => setInspectItem(null)}
         onRequireLogin={() => setAuthModalMode('login')}
       />

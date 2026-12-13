@@ -10,6 +10,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
 } from 'firebase/firestore';
 import {
   CATALOG_SECTIONS,
@@ -478,5 +479,102 @@ export async function syncCloudUserAccount(
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export interface FullAccessMemberItem {
+  id: string;
+  email: string;
+  note: string;
+  grantedBy: string;
+}
+
+export async function emailToMemberKey(email: string): Promise<string> {
+  const normalized = email.trim().toLowerCase();
+  const encoded = new TextEncoder().encode(normalized);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', encoded);
+  return Array.from(new Uint8Array(hashBuffer))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+export async function checkUserHasFullAccess(email: string): Promise<boolean> {
+  const cleanEmail = email.trim().toLowerCase();
+  if (!cleanEmail) return false;
+  const path = 'fullAccessMembers';
+  try {
+    const q = query(
+      collection(db, path),
+      where('email', '==', cleanEmail),
+      limit(1)
+    );
+    const snap = await getDocs(q);
+    return !snap.empty;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function fetchFullAccessMembers(): Promise<FullAccessMemberItem[]> {
+  const path = 'fullAccessMembers';
+  try {
+    const q = query(collection(db, path), orderBy('createdAt', 'desc'), limit(200));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data() as Partial<FullAccessMemberItem>;
+      return {
+        id: data.id || d.id,
+        email: typeof data.email === 'string' ? data.email : '',
+        note: typeof data.note === 'string' ? data.note : '',
+        grantedBy: typeof data.grantedBy === 'string' ? data.grantedBy : '',
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function grantFullAccessMember(
+  adminUid: string,
+  email: string,
+  note: string
+): Promise<FullAccessMemberItem> {
+  const cleanEmail = email.trim().toLowerCase();
+  const cleanNote = note.trim().slice(0, 140);
+  if (
+    cleanEmail.length < 3 ||
+    cleanEmail.length > 120 ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)
+  ) {
+    throw new Error('Masukkan alamat email pembeli yang valid.');
+  }
+
+  const id = await emailToMemberKey(cleanEmail);
+  const path = `fullAccessMembers/${id}`;
+  try {
+    await setDoc(doc(db, 'fullAccessMembers', id), {
+      id,
+      email: cleanEmail,
+      note: cleanNote,
+      grantedBy: adminUid,
+      createdAt: serverTimestamp(),
+    });
+    return {
+      id,
+      email: cleanEmail,
+      note: cleanNote,
+      grantedBy: adminUid,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function revokeFullAccessMember(memberKey: string): Promise<void> {
+  const path = `fullAccessMembers/${memberKey}`;
+  try {
+    await deleteDoc(doc(db, 'fullAccessMembers', memberKey));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }

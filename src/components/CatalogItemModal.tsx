@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, ExternalLink, FileText, Lock, X } from 'lucide-react';
+import { Check, Copy, Crown, ExternalLink, FileText, Lock, X } from 'lucide-react';
 import type { CatalogResourceItem } from '../data/catalog';
+import {
+  UPGRADE_FULL_ACCESS_URL,
+  canAccessProductSection,
+} from '../utils/access';
 import { getSafeHref } from '../utils/url';
 import type { MemberUser } from './AuthModal';
 
 interface CatalogItemModalProps {
   item: CatalogResourceItem | null;
   member: MemberUser | null;
+  hasFullAccess?: boolean;
   onClose: () => void;
   onRequireLogin: () => void;
 }
@@ -14,6 +19,7 @@ interface CatalogItemModalProps {
 export function CatalogItemModal({
   item,
   member,
+  hasFullAccess = false,
   onClose,
   onRequireLogin,
 }: CatalogItemModalProps) {
@@ -121,7 +127,7 @@ export function CatalogItemModal({
 
         {/* Footer */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#eae0d0] bg-[#fdfbf7] px-6 py-4">
-          {member ? (
+          {canAccessProductSection(item.sectionId, member, hasFullAccess) ? (
             <>
               <button
                 type="button"
@@ -150,6 +156,22 @@ export function CatalogItemModal({
                 {item.isPdf ? 'Buka PDF' : 'Buka tautan'}
               </a>
             </>
+          ) : member ? (
+            <div className="flex w-full flex-wrap items-center justify-between gap-3">
+              <span className="text-xs font-medium text-[#6e5357]">
+                Kategori <strong className="text-[#2d0a10]">{item.sectionName}</strong> khusus Member Full Akses.
+              </span>
+              <a
+                href={UPGRADE_FULL_ACCESS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#6b1420] px-4 text-xs font-bold text-[#e3bc55] shadow-xs transition-colors duration-150 hover:bg-[#510d16] whitespace-nowrap shrink-0"
+              >
+                <Crown className="h-4 w-4" />
+                Upgrade Full Akses
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            </div>
           ) : (
             <div className="flex w-full flex-wrap items-center justify-between gap-3">
               <span className="text-xs font-medium text-[#6e5357]">

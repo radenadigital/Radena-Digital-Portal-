@@ -5,6 +5,7 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  Crown,
   ExternalLink,
   GraduationCap,
   Lock,
@@ -14,6 +15,7 @@ import {
   User,
 } from 'lucide-react';
 import { COURSES, FAQS, type CourseItem } from '../data/catalog';
+import { UPGRADE_FULL_ACCESS_URL } from '../utils/access';
 import {
   INTEREST_OPTIONS,
   LEARNING_GOAL_OPTIONS,
@@ -31,6 +33,7 @@ import { CourseGrid, lessonKey } from './CoursesView';
 export function MyLearningView({
   courses = COURSES,
   member,
+  hasFullAccess = false,
   completedLessons,
   onLogin,
   onExploreCourses,
@@ -39,6 +42,7 @@ export function MyLearningView({
 }: {
   courses?: CourseItem[];
   member: MemberUser | null;
+  hasFullAccess?: boolean;
   completedLessons: Set<string>;
   onLogin: () => void;
   onExploreCourses: () => void;
@@ -88,6 +92,8 @@ export function MyLearningView({
                 courses={activeCourses}
                 completedLessons={completedLessons}
                 onOpenCourse={onOpenCourse}
+                member={member}
+                hasFullAccess={hasFullAccess}
               />
             ) : (
               <div className="grid justify-items-center gap-3 rounded-2xl border border-[#eae0d0] bg-white px-6 py-10 text-center">
@@ -119,17 +125,32 @@ export function MyLearningView({
                 Jelajahi Katalog Produk Digital
               </p>
               <p className="mt-1 text-xs text-[#6e5357]">
-                Akses 9 kategori tools, eBook, eCourse Download, aset desain, dan direktori AI yang sudah terbuka untuk akunmu.
+                {hasFullAccess
+                  ? 'Akses 9 kategori tools, eBook, eCourse Download, aset desain, dan direktori AI yang sudah terbuka untuk akunmu.'
+                  : 'Akun gratis membuka 3 kategori (Portofolio, Video & Referensi, dan Direktori AI). Upgrade ke Full Akses untuk membuka semua 9 kategori.'}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={onExploreProducts}
-              className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#e5ced2] bg-white px-4 text-xs font-bold text-[#6b1420] hover:bg-[#f8ecee] whitespace-nowrap shrink-0"
-            >
-              Buka Produk Digital
-              <ArrowRight className="h-4 w-4" />
-            </button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {!hasFullAccess && (
+                <a
+                  href={UPGRADE_FULL_ACCESS_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#6b1420] px-4 text-xs font-extrabold text-white shadow-xs hover:bg-[#510d16] whitespace-nowrap"
+                >
+                  <Crown className="h-3.5 w-3.5 text-[#e3bc55]" />
+                  Upgrade Full Akses
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={onExploreProducts}
+                className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#e5ced2] bg-white px-4 text-xs font-bold text-[#6b1420] hover:bg-[#f8ecee] whitespace-nowrap"
+              >
+                Buka Produk Digital
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -141,6 +162,8 @@ const EXPERIENCE_LEVELS: ExperienceLevel[] = ['Pemula', 'Menengah', 'Mahir'];
 
 export function AccountView({
   member,
+  hasFullAccess = false,
+  isAdmin = false,
   profile,
   completedLessonsCount,
   onSaveProfile,
@@ -150,6 +173,8 @@ export function AccountView({
   onLogout,
 }: {
   member: MemberUser | null;
+  hasFullAccess?: boolean;
+  isAdmin?: boolean;
   profile: MemberProfile;
   completedLessonsCount: number;
   onSaveProfile: (updates: { name: string; email: string; profile: MemberProfile }) => void;
@@ -776,7 +801,16 @@ export function AccountView({
                 <dl className="grid gap-3 border-t border-[#eae0d0] pt-3 text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <dt className="text-[#6e5357]">Status Keanggotaan</dt>
-                    <dd className="font-bold text-[#2d0a10]">Aktif Gratis</dd>
+                    {isAdmin ? (
+                      <dd className="font-bold text-[#6b1420]">Admin</dd>
+                    ) : hasFullAccess ? (
+                      <dd className="inline-flex items-center gap-1 font-bold text-[#246047]">
+                        <Crown className="h-3.5 w-3.5" />
+                        Member Full Akses
+                      </dd>
+                    ) : (
+                      <dd className="font-bold text-[#9a7414]">Member Gratis</dd>
+                    )}
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <dt className="text-[#6e5357]">Level Pengalaman</dt>
@@ -795,6 +829,26 @@ export function AccountView({
                     </div>
                   )}
                 </dl>
+
+                {!hasFullAccess && !isAdmin && (
+                  <div className="grid gap-2.5 rounded-xl border border-[#e3cc98] bg-[#fbf3e2] p-3.5">
+                    <p className="text-xs font-extrabold text-[#2d0a10]">
+                      Upgrade ke Full Akses
+                    </p>
+                    <p className="text-[11px] leading-relaxed text-[#6e5357]">
+                      Buka seluruh kelas premium dan 9 kategori Produk Digital tanpa batas.
+                    </p>
+                    <a
+                      href={UPGRADE_FULL_ACCESS_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#6b1420] px-3 text-xs font-extrabold text-white hover:bg-[#510d16] whitespace-nowrap"
+                    >
+                      Beli Full Akses
+                      <ExternalLink className="h-3.5 w-3.5 text-[#e3bc55]" />
+                    </a>
+                  </div>
+                )}
 
                 {draft.interests.length > 0 && (
                   <div className="border-t border-[#eae0d0] pt-3">

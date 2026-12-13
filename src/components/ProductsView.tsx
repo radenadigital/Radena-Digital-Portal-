@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  Crown,
   Download,
   ExternalLink,
   FileText,
@@ -20,6 +21,11 @@ import {
   CATALOG_SECTIONS,
   type CatalogResourceItem,
 } from '../data/catalog';
+import {
+  UPGRADE_FULL_ACCESS_URL,
+  canAccessProductSection,
+  isProductSectionFree,
+} from '../utils/access';
 import { getSafeHref } from '../utils/url';
 import type { MemberUser } from './AuthModal';
 
@@ -34,6 +40,7 @@ interface ProductsViewProps {
   selectedSubIndex: number;
   onSelectSubIndex: (subIndex: number) => void;
   member: MemberUser | null;
+  hasFullAccess?: boolean;
   onInspectCatalogItem: (item: CatalogResourceItem) => void;
   onRequireLogin: () => void;
   onNavigateCourses: () => void;
@@ -107,6 +114,7 @@ export function ProductsView({
   selectedSubIndex,
   onSelectSubIndex,
   member,
+  hasFullAccess = false,
   onInspectCatalogItem,
   onRequireLogin,
   onNavigateCourses,
@@ -301,30 +309,46 @@ export function ProductsView({
         {/* 9-Category Directory Grid (Shown on Default "Semua Kategori" overview) */}
         {showCategoryOverview && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {dynamicSections.map((sec) => (
-              <button
-                key={sec.id}
-                type="button"
-                onClick={() => handleSelectSectionAndScroll(sec.id)}
-                className="flex flex-col rounded-[14px] border border-[#eae0d0] bg-white p-4 text-left transition-all duration-150 hover:-translate-y-0.5 hover:border-[#d6be90] hover:shadow-sm"
-              >
-                <div className="flex w-full items-center justify-between">
-                  <span
-                    className="font-mono-code grid h-9 w-9 place-items-center rounded-lg text-xs font-bold text-white"
-                    style={{ backgroundColor: sec.col }}
-                  >
-                    {sec.code}
-                  </span>
-                  <span className="font-mono-code text-xs font-semibold text-[#6e5357] tabular-nums">
-                    {sec.count} item
-                  </span>
-                </div>
-                <h3 className="mt-3 text-base font-extrabold text-[#2d0a10]">{sec.name}</h3>
-                <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[#6e5357]">
-                  {sec.desc}
-                </p>
-              </button>
-            ))}
+            {dynamicSections.map((sec) => {
+              const secFree = isProductSectionFree(sec.id);
+              const secUnlocked = canAccessProductSection(sec.id, member, hasFullAccess);
+              return (
+                <button
+                  key={sec.id}
+                  type="button"
+                  onClick={() => handleSelectSectionAndScroll(sec.id)}
+                  className="flex flex-col rounded-[14px] border border-[#eae0d0] bg-white p-4 text-left transition-all duration-150 hover:-translate-y-0.5 hover:border-[#d6be90] hover:shadow-sm"
+                >
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span
+                      className="font-mono-code grid h-9 w-9 place-items-center rounded-lg text-xs font-bold text-white"
+                      style={{ backgroundColor: sec.col }}
+                    >
+                      {sec.code}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      {secFree ? (
+                        <span className="text-[11px] font-bold text-[#246047]">
+                          Gratis
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#9a7414]">
+                          {!secUnlocked && <Lock className="h-3 w-3" />}
+                          Full Akses
+                        </span>
+                      )}
+                      <span className="font-mono-code text-xs font-semibold text-[#6e5357] tabular-nums">
+                        {sec.count} item
+                      </span>
+                    </div>
+                  </div>
+                  <h3 className="mt-3 text-base font-extrabold text-[#2d0a10]">{sec.name}</h3>
+                  <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[#6e5357]">
+                    {sec.desc}
+                  </p>
+                </button>
+              );
+            })}
           </div>
         )}
 
@@ -387,13 +411,13 @@ export function ProductsView({
               </div>
             </div>
 
-            {/* Member Lock Notice when browsing catalog as guest */}
+            {/* Guest / Free Tier Access Notice */}
             {!member && filteredCatalogItems.length > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e3cc98] bg-[#fbf3e2] px-4 py-3 text-xs">
                 <div className="flex items-center gap-2 font-semibold text-[#510d16]">
                   <Lock className="h-4 w-4 shrink-0 text-[#9a7414]" />
                   <span>
-                    Tautan sumber terkunci untuk tamu. Masuk sebagai anggota untuk membuka atau menyalin tautan langsung.
+                    Masuk / daftar gratis untuk membuka kategori <strong>Portofolio</strong>, <strong>Video &amp; Referensi</strong>, dan <strong>Direktori AI</strong>. Kategori lainnya khusus Member Full Akses.
                   </span>
                 </div>
                 <button
@@ -406,12 +430,44 @@ export function ProductsView({
               </div>
             )}
 
+            {member &&
+              !hasFullAccess &&
+              filteredCatalogItems.some((it) => !isProductSectionFree(it.sectionId)) && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e3cc98] bg-[#fbf3e2] px-4 py-3.5 text-xs">
+                  <div className="flex items-start gap-2.5 text-[#510d16]">
+                    <Crown className="mt-0.5 h-4 w-4 shrink-0 text-[#9a7414]" />
+                    <div className="grid gap-0.5">
+                      <span className="font-extrabold">
+                        Kategori khusus Member Full Akses
+                      </span>
+                      <span className="text-[#6e5357]">
+                        Akun Gratis hanya dapat membuka kategori <strong>Portofolio</strong>, <strong>Video &amp; Referensi</strong>, dan <strong>Direktori AI</strong>. Upgrade untuk membuka seluruh kategori &amp; semua kelas.
+                      </span>
+                    </div>
+                  </div>
+                  <a
+                    href={UPGRADE_FULL_ACCESS_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#6b1420] px-4 text-xs font-bold text-[#e3bc55] shadow-xs hover:bg-[#510d16] whitespace-nowrap shrink-0"
+                  >
+                    Beli Full Akses
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </div>
+              )}
+
             {/* Items Grid or List */}
             {paginatedCatalogItems.length > 0 ? (
               viewMode === 'grid' ? (
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                   {paginatedCatalogItems.map((item) => {
                     const isCopied = copiedId === item.id;
+                    const itemUnlocked = canAccessProductSection(
+                      item.sectionId,
+                      member,
+                      hasFullAccess
+                    );
                     return (
                       <article
                         key={item.id}
@@ -456,7 +512,7 @@ export function ProductsView({
                               Detail
                             </button>
 
-                            {member ? (
+                            {itemUnlocked ? (
                               <>
                                 <a
                                   href={getSafeHref(item.url)}
@@ -484,6 +540,16 @@ export function ProductsView({
                                   )}
                                 </button>
                               </>
+                            ) : member ? (
+                              <a
+                                href={UPGRADE_FULL_ACCESS_URL}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#e3cc98] bg-[#fbf3e2] px-3 text-xs font-bold text-[#6b1420] transition-colors hover:bg-[#f6ebc8] whitespace-nowrap"
+                              >
+                                <Crown className="h-3.5 w-3.5 text-[#9a7414]" />
+                                Full Akses
+                              </a>
                             ) : (
                               <button
                                 type="button"
@@ -504,6 +570,11 @@ export function ProductsView({
                 <div className="grid gap-2">
                   {paginatedCatalogItems.map((item) => {
                     const isCopied = copiedId === item.id;
+                    const itemUnlocked = canAccessProductSection(
+                      item.sectionId,
+                      member,
+                      hasFullAccess
+                    );
                     return (
                       <article
                         key={item.id}
@@ -542,7 +613,7 @@ export function ProductsView({
                             Detail
                           </button>
 
-                          {member ? (
+                          {itemUnlocked ? (
                             <>
                               <button
                                 type="button"
@@ -566,6 +637,16 @@ export function ProductsView({
                                 {item.isPdf ? 'PDF' : 'Buka'}
                               </a>
                             </>
+                          ) : member ? (
+                            <a
+                              href={UPGRADE_FULL_ACCESS_URL}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#e3cc98] bg-[#fbf3e2] px-3.5 text-xs font-bold text-[#6b1420] hover:bg-[#f6ebc8] whitespace-nowrap"
+                            >
+                              <Crown className="h-3.5 w-3.5 text-[#9a7414]" />
+                              Full Akses
+                            </a>
                           ) : (
                             <button
                               type="button"
