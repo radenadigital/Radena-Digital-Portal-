@@ -8,9 +8,12 @@ import {
   Clock,
   ExternalLink,
   Lock,
+  Pencil,
   PlayCircle,
+  Plus,
   SearchX,
   Sparkles,
+  Trash2,
 } from 'lucide-react';
 import {
   COURSES,
@@ -18,8 +21,14 @@ import {
   type CourseItem,
   type LessonItem,
 } from '../data/catalog';
+import {
+  lessonItemToDraft,
+  updateFirestoreCourseLessons,
+  type LessonDraftInput,
+} from '../utils/firebaseContent';
 import { getSafeHref, getYouTubeEmbedUrl } from '../utils/url';
 import type { MemberUser } from './AuthModal';
+import { LessonDeleteModal, LessonEditorModal } from './LessonEditorModal';
 
 interface CoursesViewProps {
   courses?: CourseItem[];
@@ -33,6 +42,9 @@ interface CoursesViewProps {
   onToggleLesson: (courseId: string, lessonId: string) => void;
   onRequireSignup: () => void;
   onNavigateProducts: () => void;
+  isAdmin?: boolean;
+  onCourseUpdated?: () => Promise<void>;
+  onNotify?: (msg: string) => void;
 }
 
 export function lessonKey(courseId: string, lessonId: string): string {
@@ -324,10 +336,20 @@ export function CoursesView({
   onToggleLesson,
   onRequireSignup,
   onNavigateProducts,
+  isAdmin = false,
+  onCourseUpdated,
+  onNotify,
 }: CoursesViewProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>('Semua');
   const [heroImgError, setHeroImgError] = useState(false);
   const catalogRef = useRef<HTMLElement>(null);
+
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editorMode, setEditorMode] = useState<'create' | 'edit'>('create');
+  const [editingLesson, setEditingLesson] = useState<LessonItem | null>(null);
+  const [deletingLesson, setDeletingLesson] = useState<LessonItem | null>(null);
+  const [lessonMutationBusy, setLessonMutationBusy] = useState(false);
+  const [lessonMutationError, setLessonMutationError] = useState('');
 
   const availableCategories = [
     'Semua',
@@ -340,6 +362,13 @@ export function CoursesView({
     }
   }, [courses, selectedCategory]);
 
+  useEffect(() => {
+    setEditorOpen(false);
+    setEditingLesson(null);
+    setDeletingLesson(null);
+    setLessonMutationError('');
+  }, [selectedCourseId]);
+
   const selectedCourse = selectedCourseId
     ? courses.find((c) => c.id === selectedCourseId) ?? null
     : null;
@@ -347,10 +376,129 @@ export function CoursesView({
   if (selectedCourse) {
     const activeLesson =
       selectedCourse.lessons.find((l) => l.id === selectedLessonId) ??
-      selectedCourse.lessons[0];
-    const activeIndex = selectedCourse.lessons.findIndex((l) => l.id === activeLesson.id);
-    const nextLesson = selectedCourse.lessons[activeIndex + 1] ?? null;
+      selectedCourse.lessons[0] ??
+      null;
+    const activeIndex = activeLesson
+      ? selectedCourse.lessons.findIndex((l) => l.id === activeLesson.id)
+      : -1;
+    const nextLesson =
+      activeIndex >= 0 ? selectedCourse.lessons[activeIndex + 1] ?? null : null;
     const totalMinutes = selectedCourse.lessons.reduce((sum, l) => sum + l.minutes, 0);
+
+    const moduleSuggestions = Array.from(
+      new Set(
+        selectedCourse.lessons
+          .map((l) => l.module?.trim() ?? '')
+          .filter(Boolean)
+      )
+    );
+
+    function openCreateLessonModal() {
+      setLessonMutationError('');
+      setEditorMode('create');
+      setEditingLesson(null);
+      setEditorOpen(true);
+    }
+
+    function openEditLessonModal(lesson: LessonItem) {
+      setLessonMutationError('');
+      setEditorMode('edit');
+      setEditingLesson(lesson);
+      setEditorOpen(true);
+    }
+
+    function openDeleteLessonModal(lesson: LessonItem) {
+      setLessonMutationError('');
+      setDeletingLesson(lesson);
+    }
+
+    async function handleSaveLesson(draft: LessonDraftInput) {
+      if (!isAdmin || !selectedCourse) return;
+      setLessonMutationError('');
+      setLessonMutationBusy(true);
+      try {
+        const currentDrafts = selectedCourse.lessons.map(lessonItemToDraft);
+        let nextDrafts: LessonDraftInput[];
+
+        if (editorMode === 'edit' && editingLesson) {
+          nextDrafts = currentDrafts.map((item) =>
+            item.id === editingLesson.id ? { ...draft, id: editingLesson.id } : item
+          );
+        } else {
+          if (currentDrafts.length >= 50) {
+            throw new Error('Maksimal 50 materi pelajaran dalam satu kelas.');
+          }
+          nextDrafts = [...currentDrafts, draft];
+        }
+
+        const updatedCourse = await updateFirestoreCourseLessons(
+          selectedCourse,
+          nextDrafts
+        );
+        await onCourseUpdated?.();
+
+        const targetLessonId =
+          editorMode === 'edit' && editingLesson
+            ? editingLesson.id
+            : updatedCourse.lessons[updatedCourse.lessons.length - 1]?.id ?? null;
+
+        setEditorOpen(false);
+        setEditingLesson(null);
+        if (targetLessonId) {
+          onSelectCourse(selectedCourse.id, targetLessonId);
+        }
+        onNotify?.(
+          editorMode === 'edit'
+            ? `Materi "${draft.title.trim()}" berhasil diperbarui.`
+            : `Materi "${draft.title.trim()}" berhasil ditambahkan ke daftar pelajaran.`
+        );
+      } catch (err) {
+        setLessonMutationError(
+          err instanceof Error
+            ? err.message
+            : 'Gagal menyimpan materi pelajaran. Silakan coba lagi.'
+        );
+      } finally {
+        setLessonMutationBusy(false);
+      }
+    }
+
+    async function handleConfirmDeleteLesson() {
+      if (!isAdmin || !selectedCourse || !deletingLesson) return;
+      if (selectedCourse.lessons.length <= 1) {
+        setLessonMutationError('Minimal harus ada 1 materi pelajaran dalam kelas.');
+        return;
+      }
+      setLessonMutationError('');
+      setLessonMutationBusy(true);
+      try {
+        const deletedTitle = deletingLesson.title;
+        const deletedId = deletingLesson.id;
+        const nextDrafts = selectedCourse.lessons
+          .filter((l) => l.id !== deletedId)
+          .map(lessonItemToDraft);
+
+        const updatedCourse = await updateFirestoreCourseLessons(
+          selectedCourse,
+          nextDrafts
+        );
+        await onCourseUpdated?.();
+
+        setDeletingLesson(null);
+        if (activeLesson?.id === deletedId) {
+          onSelectCourse(selectedCourse.id, updatedCourse.lessons[0]?.id ?? null);
+        }
+        onNotify?.(`Materi "${deletedTitle}" dihapus dari daftar pelajaran.`);
+      } catch (err) {
+        setLessonMutationError(
+          err instanceof Error
+            ? err.message
+            : 'Gagal menghapus materi pelajaran. Silakan coba lagi.'
+        );
+      } finally {
+        setLessonMutationBusy(false);
+      }
+    }
 
     return (
       <div className="grid gap-6">
@@ -406,11 +554,24 @@ export function CoursesView({
         {/* Lessons + Reader */}
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[0.85fr_1.35fr]">
           <section className="rounded-2xl border border-[#eae0d0] bg-white p-5">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-lg font-extrabold text-[#2d0a10]">Daftar pelajaran</h2>
-              <span className="font-mono-code text-xs font-semibold text-[#6e5357] tabular-nums">
-                {selectedCourse.lessons.length} materi
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <h2 className="text-lg font-extrabold text-[#2d0a10]">Daftar pelajaran</h2>
+                <span className="font-mono-code text-xs font-semibold text-[#6e5357] tabular-nums">
+                  {selectedCourse.lessons.length} materi
+                </span>
+              </div>
+
+              {isAdmin && selectedCourse.lessons.length < 50 && (
+                <button
+                  type="button"
+                  onClick={openCreateLessonModal}
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#e3cc98] bg-[#fbf3e2] px-2.5 text-xs font-bold text-[#6b1420] transition-colors hover:bg-[#f6ebc8] whitespace-nowrap"
+                >
+                  <Plus className="h-3.5 w-3.5 text-[#9a7414]" />
+                  Tambah materi
+                </button>
+              )}
             </div>
             <div className="mt-3 grid gap-3">
               {(() => {
@@ -449,57 +610,85 @@ export function CoursesView({
                       )}
 
                       {group.items.map(({ lesson, idx }) => {
-                        const isCurrent = member && activeLesson.id === lesson.id;
+                        const isCurrent = Boolean(member && activeLesson?.id === lesson.id);
                         const isDone = completedLessons.has(
                           lessonKey(selectedCourse.id, lesson.id)
                         );
 
                         return (
-                          <button
+                          <div
                             key={lesson.id}
-                            type="button"
-                            aria-current={isCurrent ? 'step' : undefined}
-                            onClick={() =>
-                              member
-                                ? onSelectCourse(selectedCourse.id, lesson.id)
-                                : onRequireSignup()
-                            }
-                            className={`grid grid-cols-[34px_1fr_auto] items-center gap-3 rounded-xl border p-2.5 text-left transition-colors duration-150 ${
+                            className={`flex items-center gap-2 rounded-xl border p-2 transition-colors duration-150 ${
                               isCurrent
                                 ? 'border-[#e5ced2] bg-[#f8ecee]'
                                 : 'border-[#eae0d0] bg-white hover:bg-[#fbf8f3]'
                             }`}
                           >
-                            <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#f8ecee] text-xs font-extrabold text-[#6b1420] tabular-nums">
-                              {isDone ? (
-                                <CheckCircle2 className="h-4 w-4" />
-                              ) : (
-                                String(idx + 1).padStart(2, '0')
-                              )}
-                            </span>
-                            <span className="min-w-0">
-                              <strong className="block truncate text-xs font-bold text-[#2d0a10]">
-                                {lesson.title}
-                              </strong>
-                              <small className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#6e5357] tabular-nums">
-                                <span>{lesson.minutes} menit</span>
-                                {lesson.youtubeUrl && (
-                                  <>
-                                    <span aria-hidden="true">·</span>
-                                    <span className="inline-flex items-center gap-1 font-semibold text-[#6b1420]">
-                                      <PlayCircle className="h-3 w-3" />
-                                      Video
-                                    </span>
-                                  </>
+                            <button
+                              type="button"
+                              aria-current={isCurrent ? 'step' : undefined}
+                              onClick={() =>
+                                member
+                                  ? onSelectCourse(selectedCourse.id, lesson.id)
+                                  : onRequireSignup()
+                              }
+                              className="grid min-w-0 flex-1 grid-cols-[34px_1fr_auto] items-center gap-3 rounded-lg p-0.5 text-left"
+                            >
+                              <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#f8ecee] text-xs font-extrabold text-[#6b1420] tabular-nums">
+                                {isDone ? (
+                                  <CheckCircle2 className="h-4 w-4" />
+                                ) : (
+                                  String(idx + 1).padStart(2, '0')
                                 )}
-                              </small>
-                            </span>
-                            {member ? (
-                              <ArrowRight className="h-4 w-4 text-[#6b1420]" />
-                            ) : (
-                              <Lock className="h-4 w-4 text-[#8c7275]" />
+                              </span>
+                              <span className="min-w-0">
+                                <strong className="block truncate text-xs font-bold text-[#2d0a10]">
+                                  {lesson.title}
+                                </strong>
+                                <small className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#6e5357] tabular-nums">
+                                  <span>{lesson.minutes} menit</span>
+                                  {lesson.youtubeUrl && (
+                                    <>
+                                      <span aria-hidden="true">·</span>
+                                      <span className="inline-flex items-center gap-1 font-semibold text-[#6b1420]">
+                                        <PlayCircle className="h-3 w-3" />
+                                        Video
+                                      </span>
+                                    </>
+                                  )}
+                                </small>
+                              </span>
+                              {!isAdmin &&
+                                (member ? (
+                                  <ArrowRight className="h-4 w-4 text-[#6b1420]" />
+                                ) : (
+                                  <Lock className="h-4 w-4 text-[#8c7275]" />
+                                ))}
+                            </button>
+
+                            {isAdmin && (
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => openEditLessonModal(lesson)}
+                                  aria-label={`Edit materi ${lesson.title}`}
+                                  title="Edit materi"
+                                  className="inline-grid h-8 w-8 place-items-center rounded-lg border border-[#e3cc98] bg-[#fbf3e2] text-[#6b1420] transition-colors hover:bg-[#f6ebc8]"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openDeleteLessonModal(lesson)}
+                                  aria-label={`Hapus materi ${lesson.title}`}
+                                  title="Hapus materi"
+                                  className="inline-grid h-8 w-8 place-items-center rounded-lg border border-[#eae0d0] bg-white text-[#932e4c] transition-colors hover:bg-[#fff0f2]"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
                             )}
-                          </button>
+                          </div>
                         );
                       })}
                     </div>
@@ -510,7 +699,7 @@ export function CoursesView({
           </section>
 
           <div>
-            {member ? (
+            {member && activeLesson ? (
               <LessonReader
                 course={selectedCourse}
                 lesson={activeLesson}
@@ -546,6 +735,34 @@ export function CoursesView({
             )}
           </div>
         </div>
+
+        {isAdmin && (
+          <>
+            <LessonEditorModal
+              open={editorOpen}
+              mode={editorMode}
+              courseTitle={selectedCourse.title}
+              initialLesson={editingLesson}
+              moduleSuggestions={moduleSuggestions}
+              busy={lessonMutationBusy}
+              error={lessonMutationError}
+              onClose={() => {
+                if (!lessonMutationBusy) setEditorOpen(false);
+              }}
+              onSubmit={handleSaveLesson}
+            />
+            <LessonDeleteModal
+              lesson={deletingLesson}
+              canDelete={selectedCourse.lessons.length > 1}
+              busy={lessonMutationBusy}
+              error={lessonMutationError}
+              onClose={() => {
+                if (!lessonMutationBusy) setDeletingLesson(null);
+              }}
+              onConfirm={handleConfirmDeleteLesson}
+            />
+          </>
+        )}
       </div>
     );
   }

@@ -944,6 +944,9 @@ export default function App() {
               onToggleLesson={handleToggleLesson}
               onRequireSignup={() => setAuthModalMode('signup')}
               onNavigateProducts={() => navigateTo('products', null, null, 'all')}
+              isAdmin={isFirebaseAdmin}
+              onCourseUpdated={refreshCustomContent}
+              onNotify={(msg) => setNotice(msg)}
             />
           )}
 

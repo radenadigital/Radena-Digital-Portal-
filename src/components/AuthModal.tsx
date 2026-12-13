@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { signInWithPopup } from 'firebase/auth';
-import { BookOpen, Sparkles, X } from 'lucide-react';
-import { auth, googleProvider } from '../firebase';
+import { BookOpen, Check, Copy, ExternalLink, Sparkles, X } from 'lucide-react';
+import { FIREBASE_PROJECT_ID, auth, googleProvider } from '../firebase';
 
 export type AuthMode = 'login' | 'signup' | 'forgot';
 
@@ -45,6 +45,8 @@ export function AuthModal({ initialMode, onClose, onSuccess }: AuthModalProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [unauthorizedHost, setUnauthorizedHost] = useState('');
+  const [copiedHost, setCopiedHost] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -67,6 +69,8 @@ export function AuthModal({ initialMode, onClose, onSuccess }: AuthModalProps) {
 
   async function handleGoogleSignIn() {
     setError('');
+    setUnauthorizedHost('');
+    setCopiedHost(false);
     setSuccessMsg('');
     setBusy(true);
     try {
@@ -89,14 +93,26 @@ export function AuthModal({ initialMode, onClose, onSuccess }: AuthModalProps) {
       if (code === 'auth/popup-closed-by-user') {
         setError('Login Google dibatalkan.');
       } else if (code === 'auth/unauthorized-domain') {
+        setUnauthorizedHost(window.location.hostname || 'domain-ini');
         setError(
-          'Domain situs ini belum didaftarkan di Firebase Console (Authentication → Settings → Authorized domains).'
+          'Domain situs ini perlu didaftarkan sekali di Firebase Console agar login Google diizinkan.'
         );
       } else {
         setError('Gagal masuk menggunakan akun Google. Silakan coba lagi.');
       }
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleCopyUnauthorizedHost() {
+    if (!unauthorizedHost) return;
+    try {
+      await navigator.clipboard.writeText(unauthorizedHost);
+      setCopiedHost(true);
+      setTimeout(() => setCopiedHost(false), 2000);
+    } catch {
+      // Ignore clipboard errors
     }
   }
 
@@ -288,9 +304,47 @@ export function AuthModal({ initialMode, onClose, onSuccess }: AuthModalProps) {
         )}
 
         {error && (
-          <p role="alert" className="rounded-lg bg-[#fff0f2] px-3 py-2 text-xs font-medium text-[#932e4c]">
-            {error}
-          </p>
+          <div
+            role="alert"
+            className="grid gap-2 rounded-lg border border-[#f0c7d0] bg-[#fff0f2] px-3 py-2.5 text-xs text-[#932e4c]"
+          >
+            <p className="font-medium">{error}</p>
+            {unauthorizedHost && (
+              <div className="grid gap-2 border-t border-[#f0c7d0] pt-2 text-[11px] text-[#4d2c31]">
+                <div className="flex items-center gap-2">
+                  <code className="font-mono-code min-w-0 flex-1 truncate rounded-md border border-[#e5ced2] bg-white px-2 py-1 font-semibold text-[#2d0a10]">
+                    {unauthorizedHost}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={handleCopyUnauthorizedHost}
+                    className="inline-flex h-7 items-center gap-1 rounded-md border border-[#e5ced2] bg-white px-2 text-[11px] font-bold text-[#6b1420] hover:bg-[#f8ecee] whitespace-nowrap shrink-0"
+                  >
+                    {copiedHost ? (
+                      <>
+                        <Check className="h-3 w-3" />
+                        Disalin
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" />
+                        Salin
+                      </>
+                    )}
+                  </button>
+                </div>
+                <a
+                  href={`https://console.firebase.google.com/project/${FIREBASE_PROJECT_ID}/authentication/settings`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex w-fit items-center gap-1 font-bold text-[#6b1420] hover:underline"
+                >
+                  Buka Authorized Domains di Firebase Console
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              </div>
+            )}
+          </div>
         )}
 
         {successMsg && (

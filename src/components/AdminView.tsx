@@ -3,9 +3,11 @@ import { signInWithPopup, signOut, type User as FirebaseUser } from 'firebase/au
 import {
   ArrowRight,
   BookPlus,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Copy,
   ExternalLink,
   FolderPlus,
   KeyRound,
@@ -22,7 +24,12 @@ import {
   type CatalogResourceItem,
   type CourseItem,
 } from '../data/catalog';
-import { ADMIN_BOOTSTRAP_EMAIL, auth, googleProvider } from '../firebase';
+import {
+  ADMIN_BOOTSTRAP_EMAIL,
+  FIREBASE_PROJECT_ID,
+  auth,
+  googleProvider,
+} from '../firebase';
 import {
   createFirestoreCatalogItem,
   createFirestoreCourse,
@@ -79,6 +86,8 @@ export function AdminView({
   onNotify,
 }: AdminViewProps) {
   const [authError, setAuthError] = useState('');
+  const [unauthorizedHost, setUnauthorizedHost] = useState('');
+  const [copiedHost, setCopiedHost] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
 
   const [adminTab, setAdminTab] = useState<'course' | 'ecourse'>('course');
@@ -143,6 +152,8 @@ export function AdminView({
 
   async function handleAdminGoogleLogin() {
     setAuthError('');
+    setUnauthorizedHost('');
+    setCopiedHost(false);
     setAuthBusy(true);
     try {
       await signInWithPopup(auth, googleProvider);
@@ -152,14 +163,26 @@ export function AdminView({
       if (code === 'auth/popup-closed-by-user') {
         setAuthError('Login Google dibatalkan.');
       } else if (code === 'auth/unauthorized-domain') {
+        setUnauthorizedHost(window.location.hostname || 'domain-ini');
         setAuthError(
-          'Domain situs ini belum didaftarkan di Firebase Console (Authentication → Settings → Authorized domains).'
+          'Domain situs ini perlu didaftarkan sekali di Firebase Console agar login Google diizinkan.'
         );
       } else {
         setAuthError('Gagal masuk menggunakan akun Google. Silakan coba lagi.');
       }
     } finally {
       setAuthBusy(false);
+    }
+  }
+
+  async function handleCopyUnauthorizedHost() {
+    if (!unauthorizedHost) return;
+    try {
+      await navigator.clipboard.writeText(unauthorizedHost);
+      setCopiedHost(true);
+      setTimeout(() => setCopiedHost(false), 2000);
+    } catch {
+      // Ignore clipboard permission errors
     }
   }
 
@@ -471,12 +494,54 @@ export function AdminView({
           )}
 
           {authError && (
-            <p
+            <div
               role="alert"
-              className="mt-4 rounded-lg bg-[#fff0f2] px-3 py-2 text-xs font-medium text-[#932e4c]"
+              className="mt-4 grid gap-2.5 rounded-xl border border-[#f0c7d0] bg-[#fff0f2] p-3.5 text-left text-xs text-[#932e4c]"
             >
-              {authError}
-            </p>
+              <p className="font-semibold">{authError}</p>
+              {unauthorizedHost && (
+                <div className="grid gap-2 border-t border-[#f0c7d0] pt-2.5 text-[11px] text-[#4d2c31]">
+                  <p>
+                    Salin domain berikut lalu tambahkan ke{' '}
+                    <strong className="text-[#2d0a10]">
+                      Authentication → Settings → Authorized domains
+                    </strong>
+                    :
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <code className="font-mono-code min-w-0 flex-1 truncate rounded-md border border-[#e5ced2] bg-white px-2.5 py-1.5 font-semibold text-[#2d0a10]">
+                      {unauthorizedHost}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={handleCopyUnauthorizedHost}
+                      className="inline-flex h-8 items-center gap-1 rounded-md border border-[#e5ced2] bg-white px-2.5 text-[11px] font-bold text-[#6b1420] hover:bg-[#f8ecee] whitespace-nowrap shrink-0"
+                    >
+                      {copiedHost ? (
+                        <>
+                          <Check className="h-3 w-3" />
+                          Disalin
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" />
+                          Salin
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <a
+                    href={`https://console.firebase.google.com/project/${FIREBASE_PROJECT_ID}/authentication/settings`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex w-fit items-center gap-1 font-bold text-[#6b1420] hover:underline"
+                  >
+                    Buka Authorized Domains di Firebase Console
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+              )}
+            </div>
           )}
 
           <div className="mt-5 grid gap-2.5">

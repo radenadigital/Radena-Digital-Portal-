@@ -176,14 +176,27 @@ export function validateCourseInput(
     course: {
       id: existingCourse?.id ?? slugifyId(title),
       category,
-      toneKey: categoryMeta.toneKey,
-      image: categoryMeta.defaultImage,
+      toneKey: existingCourse?.toneKey ?? categoryMeta.toneKey,
+      image: existingCourse?.image || categoryMeta.defaultImage,
       level: ['Pemula', 'Menengah', 'Lanjutan'].includes(level) ? level : 'Pemula',
       access: 'free',
       title,
       description,
       lessons,
     },
+  };
+}
+
+export function lessonItemToDraft(lesson: LessonItem): LessonDraftInput {
+  return {
+    id: lesson.id,
+    title: lesson.title,
+    minutes: lesson.minutes,
+    module: lesson.module ?? '',
+    youtubeUrl: lesson.youtubeUrl ?? '',
+    paragraph1: lesson.paragraphs[0] ?? '',
+    paragraph2: lesson.paragraphs[1] ?? '',
+    exercise: lesson.exercise ?? '',
   };
 }
 
@@ -288,6 +301,19 @@ export async function updateFirestoreCourse(
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
+}
+
+export async function updateFirestoreCourseLessons(
+  existingCourse: CourseItem,
+  nextLessons: LessonDraftInput[]
+): Promise<CourseItem> {
+  return updateFirestoreCourse(existingCourse.id, existingCourse, {
+    title: existingCourse.title,
+    category: existingCourse.category,
+    level: existingCourse.level,
+    description: existingCourse.description,
+    lessons: nextLessons,
+  });
 }
 
 export async function deleteFirestoreCourse(courseId: string): Promise<void> {
