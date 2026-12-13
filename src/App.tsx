@@ -33,6 +33,12 @@ import {
   type CatalogResourceItem,
   type CourseItem,
 } from './data/catalog';
+import {
+  DEFAULT_MEMBER_PROFILE,
+  loadMemberProfile,
+  saveMemberProfile,
+  type MemberProfile,
+} from './utils/profile';
 
 type NavTab = 'products' | 'explore' | 'learning' | 'account' | 'help' | 'admin';
 
@@ -139,6 +145,15 @@ export default function App() {
       return null;
     }
   });
+  const [memberProfile, setMemberProfile] = useState<MemberProfile>(() => {
+    try {
+      const raw = localStorage.getItem('rb_member_session');
+      const parsed = raw ? (JSON.parse(raw) as MemberUser) : null;
+      return parsed ? loadMemberProfile(parsed.id) : { ...DEFAULT_MEMBER_PROFILE };
+    } catch {
+      return { ...DEFAULT_MEMBER_PROFILE };
+    }
+  });
 
   const [authModalMode, setAuthModalMode] = useState<AuthMode | null>(null);
   const [inspectItem, setInspectItem] = useState<CatalogResourceItem | null>(null);
@@ -232,8 +247,10 @@ export default function App() {
   useEffect(() => {
     if (!member) {
       setCompletedLessons(new Set());
+      setMemberProfile({ ...DEFAULT_MEMBER_PROFILE });
       return;
     }
+    setMemberProfile(loadMemberProfile(member.id));
     try {
       const savedLessons = localStorage.getItem(`rb_lessons_${member.id}`);
       setCompletedLessons(savedLessons ? new Set(JSON.parse(savedLessons)) : new Set());
@@ -264,10 +281,56 @@ export default function App() {
   }, [authModalMode, inspectItem]);
 
   function handleAuthSuccess(loggedInMember: MemberUser, message?: string) {
-    setMember(loggedInMember);
-    localStorage.setItem('rb_member_session', JSON.stringify(loggedInMember));
+    const existingProfile = loadMemberProfile(loggedInMember.id);
+    const syncedMember: MemberUser = {
+      ...loggedInMember,
+      avatarDataUrl: existingProfile.avatarDataUrl || loggedInMember.avatarDataUrl,
+    };
+    setMember(syncedMember);
+    setMemberProfile(existingProfile);
+    localStorage.setItem('rb_member_session', JSON.stringify(syncedMember));
     setAuthModalMode(null);
     if (message) setNotice(message);
+  }
+
+  function handleSaveMemberProfile(updates: {
+    name: string;
+    email: string;
+    profile: MemberProfile;
+  }) {
+    if (!member) return;
+    const savedProfile = saveMemberProfile(member.id, updates.profile);
+    const updatedMember: MemberUser = {
+      ...member,
+      name: updates.name,
+      email: updates.email,
+      avatarDataUrl: savedProfile.avatarDataUrl || undefined,
+    };
+    setMember(updatedMember);
+    setMemberProfile(savedProfile);
+    localStorage.setItem('rb_member_session', JSON.stringify(updatedMember));
+
+    try {
+      const accountsRaw = localStorage.getItem('rb_registered_accounts');
+      if (accountsRaw) {
+        const accounts = JSON.parse(accountsRaw) as Array<MemberUser & { password: string }>;
+        const nextAccounts = accounts.map((acc) =>
+          acc.id === member.id
+            ? {
+                ...acc,
+                name: updatedMember.name,
+                email: updatedMember.email,
+                avatarDataUrl: updatedMember.avatarDataUrl,
+              }
+            : acc
+        );
+        localStorage.setItem('rb_registered_accounts', JSON.stringify(nextAccounts));
+      }
+    } catch {
+      // Ignore storage parse issue
+    }
+
+    setNotice('Profil akun kamu berhasil diperbarui.');
   }
 
   function handleLogout() {
@@ -686,9 +749,18 @@ export default function App() {
                   onClick={() => navigateTo('account')}
                   className="flex h-10 items-center gap-2 rounded-[9px] bg-[#f8ecee] pl-1 pr-3 text-xs font-extrabold text-[#6b1420] transition-colors duration-150 hover:bg-[#f2dde1] whitespace-nowrap shrink-0"
                 >
-                  <span className="grid h-8 w-8 place-items-center rounded-[7px] bg-[#6b1420] text-[#e3bc55] text-xs font-extrabold">
-                    {memberInitials || 'MD'}
-                  </span>
+                  {memberProfile.avatarDataUrl || member.avatarDataUrl ? (
+                    <img
+                      src={memberProfile.avatarDataUrl || member.avatarDataUrl}
+                      alt={member.name}
+                      referrerPolicy="no-referrer"
+                      className="h-8 w-8 rounded-[7px] object-cover"
+                    />
+                  ) : (
+                    <span className="grid h-8 w-8 place-items-center rounded-[7px] bg-[#6b1420] text-[#e3bc55] text-xs font-extrabold">
+                      {memberInitials || 'MD'}
+                    </span>
+                  )}
                   <span className="hidden max-w-[120px] truncate sm:inline">
                     {member.name}
                   </span>
@@ -787,7 +859,11 @@ export default function App() {
           {activeTab === 'account' && (
             <AccountView
               member={member}
+              profile={memberProfile}
               completedLessonsCount={completedLessons.size}
+              onSaveProfile={handleSaveMemberProfile}
+              onNavigateLearning={() => navigateTo('learning')}
+              onNavigateProducts={() => navigateTo('products', null, null, 'all')}
               onLogin={() => setAuthModalMode('login')}
               onLogout={handleLogout}
             />

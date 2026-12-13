@@ -8,6 +8,7 @@ export interface MemberUser {
   name: string;
   email: string;
   joinedAt: string;
+  avatarDataUrl?: string;
 }
 
 interface AuthModalProps {
