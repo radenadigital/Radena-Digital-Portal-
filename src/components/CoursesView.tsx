@@ -22,12 +22,17 @@ import {
   type LessonItem,
 } from '../data/catalog';
 import {
+  createFirestoreCourse,
+  deleteFirestoreCourse,
   lessonItemToDraft,
+  updateFirestoreCourse,
   updateFirestoreCourseLessons,
+  type CourseDraftInput,
   type LessonDraftInput,
 } from '../utils/firebaseContent';
 import { getSafeHref, getYouTubeEmbedUrl } from '../utils/url';
 import type { MemberUser } from './AuthModal';
+import { CourseDeleteModal, CourseEditorModal } from './CourseEditorModal';
 import { LessonDeleteModal, LessonEditorModal } from './LessonEditorModal';
 
 interface CoursesViewProps {
@@ -43,6 +48,7 @@ interface CoursesViewProps {
   onRequireSignup: () => void;
   onNavigateProducts: () => void;
   isAdmin?: boolean;
+  firebaseUid?: string | null;
   onCourseUpdated?: () => Promise<void>;
   onNotify?: (msg: string) => void;
 }
@@ -78,10 +84,16 @@ export function CourseGrid({
   courses,
   completedLessons,
   onOpenCourse,
+  canManageCourses = false,
+  onEditCourse,
+  onDeleteCourse,
 }: {
   courses: CourseItem[];
   completedLessons: Set<string>;
   onOpenCourse: (courseId: string) => void;
+  canManageCourses?: boolean;
+  onEditCourse?: (course: CourseItem) => void;
+  onDeleteCourse?: (course: CourseItem) => void;
 }) {
   return (
     <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
@@ -146,7 +158,7 @@ export function CourseGrid({
                 </div>
               )}
 
-              <div className="mt-auto flex items-center gap-4 border-t border-[#eae0d0] pt-3.5 text-xs font-semibold text-[#6e5357] tabular-nums">
+              <div className="mt-auto flex items-center gap-3 border-t border-[#eae0d0] pt-3.5 text-xs font-semibold text-[#6e5357] tabular-nums">
                 <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                   <BookOpen className="h-3.5 w-3.5" />
                   {moduleCount > 0
@@ -157,14 +169,38 @@ export function CourseGrid({
                   <Clock className="h-3.5 w-3.5" />
                   {totalMinutes} menit
                 </span>
-                <button
-                  type="button"
-                  onClick={() => onOpenCourse(course.id)}
-                  aria-label={`Buka ${course.title}`}
-                  className="ml-auto inline-grid h-8 w-8 place-items-center rounded-lg bg-[#f8ecee] text-[#6b1420] transition-colors duration-150 hover:bg-[#f1dce0]"
-                >
-                  <ArrowRight className="h-4 w-4" />
-                </button>
+                <div className="ml-auto flex items-center gap-1.5 shrink-0">
+                  {canManageCourses && onEditCourse && onDeleteCourse && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => onEditCourse(course)}
+                        aria-label={`Edit kelas ${course.title}`}
+                        title="Edit info kelas"
+                        className="inline-grid h-8 w-8 place-items-center rounded-lg border border-[#e3cc98] bg-[#fbf3e2] text-[#6b1420] transition-colors hover:bg-[#f6ebc8]"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteCourse(course)}
+                        aria-label={`Hapus kelas ${course.title}`}
+                        title="Hapus kelas"
+                        className="inline-grid h-8 w-8 place-items-center rounded-lg border border-[#eae0d0] bg-white text-[#932e4c] transition-colors hover:bg-[#fff0f2]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onOpenCourse(course.id)}
+                    aria-label={`Buka ${course.title}`}
+                    className="inline-grid h-8 w-8 place-items-center rounded-lg bg-[#f8ecee] text-[#6b1420] transition-colors duration-150 hover:bg-[#f1dce0]"
+                  >
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
             </div>
           </article>
@@ -337,6 +373,7 @@ export function CoursesView({
   onRequireSignup,
   onNavigateProducts,
   isAdmin = false,
+  firebaseUid = null,
   onCourseUpdated,
   onNotify,
 }: CoursesViewProps) {
@@ -351,10 +388,19 @@ export function CoursesView({
   const [lessonMutationBusy, setLessonMutationBusy] = useState(false);
   const [lessonMutationError, setLessonMutationError] = useState('');
 
-  const availableCategories = [
-    'Semua',
-    ...Array.from(new Set(courses.map((c) => c.category.trim()).filter(Boolean))),
-  ];
+  const [courseEditorOpen, setCourseEditorOpen] = useState(false);
+  const [courseEditorMode, setCourseEditorMode] = useState<'create' | 'edit'>('create');
+  const [editingCourse, setEditingCourse] = useState<CourseItem | null>(null);
+  const [deletingCourse, setDeletingCourse] = useState<CourseItem | null>(null);
+  const [courseMutationBusy, setCourseMutationBusy] = useState(false);
+  const [courseMutationError, setCourseMutationError] = useState('');
+
+  const canManageCourses = Boolean(isAdmin && firebaseUid);
+
+  const existingCourseCategories = Array.from(
+    new Set(courses.map((c) => c.category.trim()).filter(Boolean))
+  );
+  const availableCategories = ['Semua', ...existingCourseCategories];
 
   useEffect(() => {
     if (selectedCategory !== 'Semua' && !availableCategories.includes(selectedCategory)) {
@@ -368,6 +414,108 @@ export function CoursesView({
     setDeletingLesson(null);
     setLessonMutationError('');
   }, [selectedCourseId]);
+
+  function openCreateCourseModal() {
+    setCourseMutationError('');
+    setCourseEditorMode('create');
+    setEditingCourse(null);
+    setCourseEditorOpen(true);
+  }
+
+  function openEditCourseModal(course: CourseItem) {
+    setCourseMutationError('');
+    setCourseEditorMode('edit');
+    setEditingCourse(course);
+    setCourseEditorOpen(true);
+  }
+
+  function openDeleteCourseModal(course: CourseItem) {
+    setCourseMutationError('');
+    setDeletingCourse(course);
+  }
+
+  async function handleSaveCourse(draft: CourseDraftInput) {
+    if (!canManageCourses || !firebaseUid) return;
+    setCourseMutationError('');
+    setCourseMutationBusy(true);
+    try {
+      let savedCourse: CourseItem;
+      if (courseEditorMode === 'edit' && editingCourse) {
+        savedCourse = await updateFirestoreCourse(editingCourse.id, editingCourse, draft);
+      } else {
+        savedCourse = await createFirestoreCourse(firebaseUid, draft);
+      }
+
+      await onCourseUpdated?.();
+      setCourseEditorOpen(false);
+      setEditingCourse(null);
+      onSelectCourse(savedCourse.id, savedCourse.lessons[0]?.id ?? null);
+      onNotify?.(
+        courseEditorMode === 'edit'
+          ? `Kelas "${savedCourse.title}" berhasil diperbarui.`
+          : `Kelas "${savedCourse.title}" berhasil ditambahkan ke Jelajahi Kelas.`
+      );
+    } catch (err) {
+      setCourseMutationError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal menyimpan kelas. Silakan coba lagi.'
+      );
+    } finally {
+      setCourseMutationBusy(false);
+    }
+  }
+
+  async function handleConfirmDeleteCourse() {
+    if (!canManageCourses || !deletingCourse) return;
+    setCourseMutationError('');
+    setCourseMutationBusy(true);
+    try {
+      const deletedId = deletingCourse.id;
+      const deletedTitle = deletingCourse.title;
+      await deleteFirestoreCourse(deletedId);
+      await onCourseUpdated?.();
+      setDeletingCourse(null);
+      if (selectedCourseId === deletedId) {
+        onSelectCourse(null);
+      }
+      onNotify?.(`Kelas "${deletedTitle}" berhasil dihapus.`);
+    } catch (err) {
+      setCourseMutationError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal menghapus kelas. Silakan coba lagi.'
+      );
+    } finally {
+      setCourseMutationBusy(false);
+    }
+  }
+
+  const courseModals = canManageCourses ? (
+    <>
+      <CourseEditorModal
+        open={courseEditorOpen}
+        mode={courseEditorMode}
+        initialCourse={editingCourse}
+        existingCategories={existingCourseCategories}
+        busy={courseMutationBusy}
+        error={courseMutationError}
+        onClose={() => {
+          if (!courseMutationBusy) setCourseEditorOpen(false);
+        }}
+        onSubmit={handleSaveCourse}
+      />
+      <CourseDeleteModal
+        course={deletingCourse}
+        busy={courseMutationBusy}
+        error={courseMutationError}
+        onClose={() => {
+          if (!courseMutationBusy) setDeletingCourse(null);
+        }}
+        onConfirm={handleConfirmDeleteCourse}
+      />
+    </>
+  ) : null;
 
   const selectedCourse = selectedCourseId
     ? courses.find((c) => c.id === selectedCourseId) ?? null
@@ -502,7 +650,7 @@ export function CoursesView({
 
     return (
       <div className="grid gap-6">
-        <div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => onSelectCourse(null)}
@@ -511,6 +659,35 @@ export function CoursesView({
             <ArrowLeft className="h-4 w-4" />
             Kembali ke katalog kelas
           </button>
+
+          {canManageCourses && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => openEditCourseModal(selectedCourse)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#e3cc98] bg-[#fbf3e2] px-3 text-xs font-bold text-[#6b1420] hover:bg-[#f6ebc8] whitespace-nowrap"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                Edit kelas
+              </button>
+              <button
+                type="button"
+                onClick={() => openDeleteCourseModal(selectedCourse)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#eae0d0] bg-white px-3 text-xs font-bold text-[#932e4c] hover:bg-[#fff0f2] whitespace-nowrap"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Hapus kelas
+              </button>
+              <button
+                type="button"
+                onClick={openCreateCourseModal}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#6b1420] px-3.5 text-xs font-bold text-white shadow-xs hover:bg-[#510d16] whitespace-nowrap"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Tambah kelas baru
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Course detail banner */}
@@ -763,6 +940,8 @@ export function CoursesView({
             />
           </>
         )}
+
+        {courseModals}
       </div>
     );
   }
@@ -810,16 +989,28 @@ export function CoursesView({
             Kelas praktis untuk mengasah keterampilan desain, menulis, dan produktivitas.
             Mulai gratis, belajar sesuai ritmemu.
           </p>
-          <button
-            type="button"
-            onClick={() =>
-              catalogRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-            }
-            className="mt-6 inline-flex h-11 items-center gap-2 rounded-lg bg-white px-4 text-xs font-extrabold text-[#6b1420] transition-colors duration-150 hover:bg-[#f6ebc8] whitespace-nowrap"
-          >
-            Jelajahi kelas
-            <ArrowDown className="h-4 w-4" />
-          </button>
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() =>
+                catalogRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+              }
+              className="inline-flex h-11 items-center gap-2 rounded-lg bg-white px-4 text-xs font-extrabold text-[#6b1420] transition-colors duration-150 hover:bg-[#f6ebc8] whitespace-nowrap"
+            >
+              Jelajahi kelas
+              <ArrowDown className="h-4 w-4" />
+            </button>
+            {canManageCourses && (
+              <button
+                type="button"
+                onClick={openCreateCourseModal}
+                className="inline-flex h-11 items-center gap-2 rounded-lg border border-[#e3bc55]/50 bg-[#6b1420] px-4 text-xs font-extrabold text-[#e3bc55] transition-colors duration-150 hover:bg-[#510d16] whitespace-nowrap"
+              >
+                <Plus className="h-4 w-4" />
+                Tambah Kelas / eCourse
+              </button>
+            )}
+          </div>
         </div>
 
         {featured && (
@@ -860,9 +1051,21 @@ export function CoursesView({
             </p>
           </div>
 
-          <span className="text-xs font-semibold text-[#6e5357] tabular-nums whitespace-nowrap shrink-0">
-            {filteredCourses.length} kelas
-          </span>
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <span className="text-xs font-semibold text-[#6e5357] tabular-nums whitespace-nowrap">
+              {filteredCourses.length} kelas
+            </span>
+            {canManageCourses && (
+              <button
+                type="button"
+                onClick={openCreateCourseModal}
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#6b1420] px-4 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#510d16] whitespace-nowrap"
+              >
+                <Plus className="h-4 w-4 text-[#e3bc55]" />
+                Tambah Kelas / eCourse
+              </button>
+            )}
+          </div>
         </div>
 
         {courses.length > 0 && (
@@ -898,20 +1101,39 @@ export function CoursesView({
               <p className="max-w-sm text-sm text-[#6e5357]">
                 Daftar kelas saat ini masih kosong dan akan ditambahkan oleh admin. Kamu tetap bisa menjelajahi koleksi produk digital terlebih dahulu.
               </p>
-              <button
-                type="button"
-                onClick={onNavigateProducts}
-                className="mt-2 inline-flex h-10 items-center gap-2 rounded-lg bg-[#6b1420] px-4 text-xs font-bold text-white shadow-xs hover:bg-[#510d16] whitespace-nowrap"
-              >
-                Jelajahi produk digital
-                <ArrowRight className="h-4 w-4" />
-              </button>
+              <div className="mt-2 flex flex-wrap items-center justify-center gap-2.5">
+                {canManageCourses && (
+                  <button
+                    type="button"
+                    onClick={openCreateCourseModal}
+                    className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#6b1420] px-4 text-xs font-bold text-white shadow-xs hover:bg-[#510d16] whitespace-nowrap"
+                  >
+                    <Plus className="h-4 w-4 text-[#e3bc55]" />
+                    Tambah Kelas Pertama
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onNavigateProducts}
+                  className={`inline-flex h-10 items-center gap-2 rounded-lg px-4 text-xs font-bold whitespace-nowrap ${
+                    canManageCourses
+                      ? 'border border-[#e5ced2] bg-white text-[#6b1420] hover:bg-[#f8ecee]'
+                      : 'bg-[#6b1420] text-white shadow-xs hover:bg-[#510d16]'
+                  }`}
+                >
+                  Jelajahi produk digital
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
             </div>
           ) : filteredCourses.length > 0 ? (
             <CourseGrid
               courses={filteredCourses}
               completedLessons={completedLessons}
               onOpenCourse={(id) => onSelectCourse(id)}
+              canManageCourses={canManageCourses}
+              onEditCourse={openEditCourseModal}
+              onDeleteCourse={openDeleteCourseModal}
             />
           ) : (
             <div className="grid justify-items-center gap-2.5 rounded-2xl border border-[#eae0d0] bg-white px-6 py-12 text-center">
@@ -956,6 +1178,8 @@ export function CoursesView({
           <ArrowRight className="h-4 w-4" />
         </button>
       </section>
+
+      {courseModals}
     </div>
   );
 }

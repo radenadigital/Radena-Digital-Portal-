@@ -1043,9 +1043,21 @@ export function AdminView({
 
           {/* List of Admin-Created Interactive Courses */}
           <div className="grid gap-3 rounded-2xl border border-[#eae0d0] bg-white p-5">
-            <h3 className="text-base font-extrabold text-[#2d0a10]">
-              Daftar Kursus ({customCourses.length})
-            </h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-base font-extrabold text-[#2d0a10]">
+                Daftar Kursus ({customCourses.length})
+              </h3>
+              {editingCourseId && (
+                <button
+                  type="button"
+                  onClick={cancelEditCourse}
+                  className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#6b1420] px-2.5 text-xs font-bold text-white hover:bg-[#510d16] whitespace-nowrap"
+                >
+                  <Plus className="h-3.5 w-3.5 text-[#e3bc55]" />
+                  Buat Kursus Baru
+                </button>
+              )}
+            </div>
             {customCourses.length === 0 ? (
               <p className="text-xs leading-relaxed text-[#6e5357]">
                 Belum ada kursus yang diinput. Kursus yang kamu tambahkan lewat formulir di samping akan langsung muncul di sini dan di halaman Jelajahi Kelas.

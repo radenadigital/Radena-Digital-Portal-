@@ -945,6 +945,7 @@ export default function App() {
               onRequireSignup={() => setAuthModalMode('signup')}
               onNavigateProducts={() => navigateTo('products', null, null, 'all')}
               isAdmin={isFirebaseAdmin}
+              firebaseUid={firebaseUser?.uid ?? null}
               onCourseUpdated={refreshCustomContent}
               onNotify={(msg) => setNotice(msg)}
             />
