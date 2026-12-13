@@ -931,20 +931,57 @@ export function AccountView({
   );
 }
 
-export function HelpView() {
+export function HelpView({
+  hasFullAccess = false,
+  onNavigateDisclaimer,
+}: {
+  hasFullAccess?: boolean;
+  onNavigateDisclaimer?: () => void;
+}) {
   return (
     <section className="grid gap-6">
-      <div>
+      <div className="border-b border-[#eae0d0] pb-5">
         <p className="text-xs font-bold tracking-wide text-[#9a7414]">Pusat Bantuan</p>
         <h1 className="mt-1.5 text-3xl font-extrabold tracking-tight text-[#2d0a10] sm:text-4xl">
           Ada yang bisa dibantu?
         </h1>
         <p className="mt-2 text-sm text-[#6e5357]">
-          Jawaban singkat tentang cara menggunakan produk digital dan kelas di Mesin Digital.
+          Panduan lengkap mengenai akses Gratis vs Full Akses, aktivasi pembeli lewat Google, kelas, dan katalog Produk Digital di Mesin Digital.
         </p>
       </div>
 
-      <div className="grid max-w-3xl gap-2.5">
+      {/* Quick Access Summary */}
+      <div className="grid max-w-4xl grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="rounded-2xl border border-[#eae0d0] bg-white p-5">
+          <p className="text-xs font-bold text-[#246047]">Akun Daftar Gratis</p>
+          <h2 className="mt-1 text-base font-extrabold text-[#2d0a10]">
+            Akses 1 Kelas &amp; 3 Kategori Produk
+          </h2>
+          <p className="mt-2 text-xs leading-relaxed text-[#6e5357]">
+            Langsung terbuka setelah daftar atau masuk: kelas{' '}
+            <strong className="text-[#2d0a10]">E-Course KELAS EDITING TIKTOK</strong> serta
+            kategori <strong className="text-[#2d0a10]">Portofolio</strong>,{' '}
+            <strong className="text-[#2d0a10]">Video &amp; Referensi</strong>, dan{' '}
+            <strong className="text-[#2d0a10]">Direktori AI</strong>.
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-[#e3cc98] bg-[#fbf3e2] p-5">
+          <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[#9a7414]">
+            <Crown className="h-3.5 w-3.5" />
+            Member Full Akses
+          </p>
+          <h2 className="mt-1 text-base font-extrabold text-[#2d0a10]">
+            Buka Semua Kelas &amp; 9 Kategori Penuh
+          </h2>
+          <p className="mt-2 text-xs leading-relaxed text-[#4d2c31]">
+            Membuka semua kelas interaktif beserta 6 kategori premium lainnya. Aktif otomatis saat masuk dengan akun Google yang terdaftar setelah pemesanan.
+          </p>
+        </div>
+      </div>
+
+      {/* FAQ Accordion */}
+      <div className="grid max-w-4xl gap-2.5">
         {FAQS.map((faq) => (
           <details
             key={faq.question}
@@ -957,6 +994,45 @@ export function HelpView() {
             <p className="pb-4 text-sm leading-relaxed text-[#6e5357]">{faq.answer}</p>
           </details>
         ))}
+      </div>
+
+      {/* Bottom Action Callout */}
+      <div className="flex max-w-4xl flex-col items-start justify-between gap-4 rounded-2xl border border-[#e3cc98] bg-[#fbf3e2] p-5 sm:flex-row sm:items-center">
+        <div>
+          <p className="text-sm font-extrabold text-[#2d0a10]">
+            {hasFullAccess
+              ? 'Status akunmu sudah Full Akses'
+              : 'Ingin membuka semua kelas & 9 kategori Produk Digital?'}
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-[#6e5357]">
+            {hasFullAccess
+              ? 'Pelajari juga ketentuan penggunaan materi dan tautan pihak ketiga pada halaman Disclaimer.'
+              : 'Lakukan pemesanan Full Akses melalui Lynk.id menggunakan email Google aktifmu, atau baca ketentuan di Disclaimer.'}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {!hasFullAccess && (
+            <a
+              href={UPGRADE_FULL_ACCESS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#6b1420] px-4 text-xs font-extrabold text-white shadow-xs hover:bg-[#510d16] whitespace-nowrap"
+            >
+              Beli Full Akses
+              <ExternalLink className="h-3.5 w-3.5 text-[#e3bc55]" />
+            </a>
+          )}
+          {onNavigateDisclaimer && (
+            <button
+              type="button"
+              onClick={onNavigateDisclaimer}
+              className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#e3cc98] bg-white px-4 text-xs font-extrabold text-[#6b1420] transition-colors hover:bg-[#f6ebc8] whitespace-nowrap"
+            >
+              Baca Disclaimer
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          )}
+        </div>
       </div>
     </section>
   );

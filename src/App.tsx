@@ -1067,7 +1067,12 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'help' && <HelpView />}
+          {activeTab === 'help' && (
+            <HelpView
+              hasFullAccess={hasFullAccess}
+              onNavigateDisclaimer={() => navigateTo('disclaimer')}
+            />
+          )}
 
           {activeTab === 'disclaimer' && (
             <DisclaimerView onNavigateHelp={() => navigateTo('help')} />

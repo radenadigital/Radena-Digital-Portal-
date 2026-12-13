@@ -119,28 +119,33 @@ export const COURSES: CourseItem[] = [];
 
 export const FAQS: Array<{ question: string; answer: string }> = [
   {
-    question: 'Apakah produk digital dan kelasnya gratis?',
+    question: 'Apa perbedaan akses Member Gratis dan Member Full Akses?',
     answer:
-      'Ya. Semua kelas dasar di Mesin Digital gratis untuk anggota terdaftar, dan seluruh katalog produk digital lintas 9 kategori dapat langsung dibuka setelah masuk ke akun anggota.',
+      'Akun yang mendaftar gratis dapat langsung mengakses 1 kelas yaitu E-Course KELAS EDITING TIKTOK di Jelajahi Kelas serta 3 kategori Produk Digital: Portofolio, Video & Referensi, dan Direktori AI. Untuk membuka seluruh kelas lainnya beserta 6 kategori Produk Digital premium (Tools & App, eBook & Panduan, eCourse Download, Aset Digital, Extra Bonus, dan Startup Tools), akun perlu di-upgrade ke Full Akses.',
   },
   {
-    question: 'Bagaimana cara mengakses katalog berdasarkan kategori?',
+    question: 'Bagaimana cara membeli dan mengaktifkan paket Full Akses?',
     answer:
-      'Pilih kategori langsung melalui panel kiri atau tab kategori di halaman Produk Digital—mulai dari Tools & App, eBook & Panduan, eCourse Download, Aset Digital, Extra Bonus, Direktori AI, Startup Tools, Portofolio, hingga Video & Referensi.',
+      'Klik tombol Upgrade Full Akses yang tersedia di sidebar, Akun Saya, atau pada kelas/kategori yang masih terkunci untuk diarahkan ke halaman pemesanan resmi di Lynk.id. Setelah order selesai dan email Google kamu didaftarkan oleh admin, masuklah menggunakan tombol Masuk dengan Google memakai email yang sama agar status Member Full Akses terbuka otomatis.',
   },
   {
-    question: 'Apa saja format produk yang tersedia di katalog?',
+    question: 'Saya sudah membeli Full Akses, tapi kelas atau kategori masih terkunci?',
     answer:
-      'Katalog berisi tautan terkurasi ke web tools, folder materi eCourse Download, eBook panduan PDF, aset desain, direktori AI, portofolio, hingga video referensi.',
+      'Pastikan kamu login menggunakan opsi Masuk dengan Google memakai alamat email yang persis sama dengan email saat pemesanan. Jika baru saja melakukan pembayaran, tunggu konfirmasi aktivasi dari admin atau muat ulang halaman setelah masuk kembali.',
   },
   {
-    question: 'Bagaimana progres belajar disimpan?',
+    question: 'Bagaimana cara mengakses materi kelas, video, dan menyimpan progres belajar?',
     answer:
-      'Saat membaca materi di menu Jelajahi Kelas, tekan tombol Tandai selesai di bagian bawah pelajaran. Progres belajarmu langsung tersimpan dan dapat dipantau melalui menu Pembelajaran Saya.',
+      'Buka menu Jelajahi Kelas lalu pilih kelas yang terbuka untuk akunmu. Kamu dapat membaca materi, menonton video tutorial, dan menekan tombol Tandai selesai di bawah setiap pelajaran. Progres belajar serta profil akun akan tersimpan dan dapat dipantau lewat menu Pembelajaran Saya.',
   },
   {
-    question: 'Bagaimana cara membuka tautan sumber di tiap kategori?',
+    question: 'Bagaimana cara menjelajahi kategori dan membuka tautan Produk Digital?',
     answer:
-      'Masuk dengan akun anggota (atau gunakan tombol Masuk cepat sebagai Anggota Demo), lalu klik tombol Buka Tautan atau Salin Tautan pada kartu item maupun jendela detail produk.',
+      'Pilih salah satu dari 9 kategori atau sub-kategorinya lewat sidebar kiri maupun halaman Produk Digital. Kategori dengan ikon gembok khusus Member Full Akses. Untuk kategori yang terbuka, klik Buka untuk menuju tautan sumber, Salin untuk menyalin link, atau klik judul kartu untuk melihat detail produk.',
+  },
+  {
+    question: 'Bagaimana jika ada tautan eksternal yang rusak atau tidak bisa dibuka?',
+    answer:
+      'Sebagian besar produk di katalog terhubung ke layanan pihak ketiga (seperti Google Drive, Notion, YouTube, atau situs penyedia alat). Jika menemukan tautan bermasalah atau ingin memahami ketentuan penggunaan aset, silakan baca informasi lengkap pada menu Disclaimer.',
   },
 ];
