@@ -422,27 +422,29 @@ export function AdminView({
 
   if (!authReady) {
     return (
-      <section className="rounded-2xl border border-[#eae0d0] bg-white p-8 text-center text-sm text-[#6e5357]">
-        Memeriksa status Panel Admin...
-      </section>
+      <div className="mx-auto grid min-h-[calc(100vh-180px)] w-full max-w-md place-items-center py-8">
+        <section className="w-full rounded-2xl border border-[#eae0d0] bg-white p-8 text-center text-sm text-[#6e5357]">
+          Memeriksa status Panel Admin...
+        </section>
+      </div>
     );
   }
 
   if (!firebaseUser || !isAdmin) {
     return (
-      <section className="grid gap-6">
-        <div>
+      <section className="mx-auto grid min-h-[calc(100vh-180px)] w-full max-w-md place-content-center gap-6 py-8">
+        <div className="text-center">
           <p className="text-xs font-bold tracking-wide text-[#9a7414]">Manajemen Konten</p>
           <h1 className="mt-1.5 text-3xl font-extrabold tracking-tight text-[#2d0a10] sm:text-4xl">
             Panel Admin
           </h1>
-          <p className="mt-2 max-w-xl text-sm text-[#6e5357]">
+          <p className="mt-2 text-sm text-[#6e5357]">
             Kelola dan tambahkan kursus interaktif baru maupun tautan eCourse / produk digital sesuai kategorinya.
           </p>
         </div>
 
-        <div className="max-w-md rounded-2xl border border-[#eae0d0] bg-white p-6 shadow-xs">
-          <div className="grid h-11 w-11 place-items-center rounded-xl border border-[#e5ced2] bg-[#f8ecee] text-[#6b1420]">
+        <div className="w-full rounded-2xl border border-[#eae0d0] bg-white p-6 text-center shadow-xs sm:p-7">
+          <div className="mx-auto grid h-11 w-11 place-items-center rounded-xl border border-[#e5ced2] bg-[#f8ecee] text-[#6b1420]">
             <KeyRound className="h-5 w-5" />
           </div>
 
@@ -456,7 +458,7 @@ export function AdminView({
           {firebaseUser && !isAdmin && (
             <div
               role="alert"
-              className="mt-4 grid gap-1.5 rounded-xl border border-[#f0c7d0] bg-[#fff0f2] p-3.5 text-xs text-[#932e4c]"
+              className="mt-4 grid gap-1.5 rounded-xl border border-[#f0c7d0] bg-[#fff0f2] p-3.5 text-left text-xs text-[#932e4c]"
             >
               <p className="font-bold">Akun Google ini belum terdaftar sebagai Admin.</p>
               <p className="break-all text-[11px]">
@@ -482,7 +484,7 @@ export function AdminView({
               <button
                 type="button"
                 onClick={handleAdminSignOut}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#6b1420] px-4 text-xs font-bold text-white shadow-xs hover:bg-[#510d16] whitespace-nowrap"
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#6b1420] px-4 text-xs font-bold text-white shadow-xs hover:bg-[#510d16] whitespace-nowrap"
               >
                 <LogOut className="h-4 w-4" />
                 Keluar & Ganti Akun Google
@@ -492,7 +494,7 @@ export function AdminView({
                 type="button"
                 disabled={authBusy}
                 onClick={handleAdminGoogleLogin}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#6b1420] px-4 text-xs font-bold text-white shadow-xs hover:bg-[#510d16] disabled:opacity-60 whitespace-nowrap"
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#6b1420] px-4 text-xs font-bold text-white shadow-xs hover:bg-[#510d16] disabled:opacity-60 whitespace-nowrap"
               >
                 <ShieldCheck className="h-4 w-4" />
                 {authBusy ? 'Menghubungkan Google...' : 'Masuk Admin dengan Google'}
@@ -505,7 +507,7 @@ export function AdminView({
   }
 
   return (
-    <section className="grid gap-7">
+    <section className="mx-auto grid w-full max-w-[1160px] gap-7">
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
