@@ -122,21 +122,21 @@ export function CourseGrid({
         return (
           <article
             key={course.id}
-            className="group flex flex-col overflow-hidden rounded-[14px] border border-[#eae0d0] bg-white shadow-xs transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-md"
+            className="group flex flex-col overflow-hidden rounded-[16px] border border-[#e6dbc8] bg-white p-2.5 shadow-[0_2px_10px_rgba(45,10,16,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#d4be96] hover:shadow-md"
           >
             <button
               type="button"
               onClick={() => onOpenCourse(course.id)}
               aria-label={`Buka kelas ${course.title}`}
-              className="block w-full text-left focus-visible:outline-offset-[-3px]"
+              className="block w-full overflow-hidden rounded-[11px] text-left focus-visible:outline-offset-[-3px]"
             >
               <CourseThumbnail course={course} />
             </button>
 
-            <div className="flex flex-1 flex-col p-5">
+            <div className="flex flex-1 flex-col px-2.5 pt-3.5 pb-2">
               {/* Clean unboxed metadata */}
               <div className="flex items-center gap-1.5 text-xs font-semibold text-[#6e5357]">
-                <span className="text-[#6b1420]">{course.category}</span>
+                <span className="text-[#570d14]">{course.category}</span>
                 <span aria-hidden="true">·</span>
                 <span>{course.level}</span>
                 <span aria-hidden="true">·</span>
@@ -150,11 +150,11 @@ export function CourseGrid({
                 )}
               </div>
 
-              <h3 className="mt-2 text-lg font-extrabold tracking-tight text-[#2d0a10]">
+              <h3 className="font-display-serif mt-2 text-[18px] font-bold leading-snug tracking-tight text-[#2d0a10]">
                 <button
                   type="button"
                   onClick={() => onOpenCourse(course.id)}
-                  className="text-left transition-colors duration-150 hover:text-[#6b1420]"
+                  className="text-left transition-colors duration-150 hover:text-[#570d14]"
                 >
                   {course.title}
                 </button>
@@ -1046,29 +1046,29 @@ export function CoursesView({
   return (
     <div className="grid gap-8">
       {/* Editorial Hero */}
-      <section className="relative isolate flex min-h-[330px] flex-col justify-between overflow-hidden rounded-[18px] bg-[#2b070c] p-7 text-white sm:p-10 lg:px-12 lg:py-11">
+      <section className="relative isolate flex min-h-[310px] flex-col justify-between overflow-hidden rounded-[20px] border border-[#6e1b22] bg-[#570d14] p-7 text-white shadow-sm sm:p-10 lg:px-11 lg:py-10">
         {!heroImgError && (
           <img
             src={HERO_IMAGE}
             alt="Suasana ruang belajar kreatif"
             referrerPolicy="no-referrer"
             onError={() => setHeroImgError(true)}
-            className="absolute inset-y-0 right-0 -z-20 h-full w-full object-cover opacity-50 sm:w-[60%] sm:opacity-100"
+            className="absolute inset-y-0 right-0 -z-20 h-full w-full object-cover opacity-45 sm:w-[58%] sm:opacity-90"
           />
         )}
         <div
           aria-hidden="true"
-          className="absolute inset-0 -z-10 bg-gradient-to-r from-[#2b070c] via-[#410b13]/95 to-[#410b13]/30"
+          className="absolute inset-0 -z-10 bg-gradient-to-r from-[#4e0b12] via-[#570d14]/95 to-[#570d14]/40"
         />
 
         <div className="max-w-lg">
-          <p className="text-xs font-bold tracking-wide text-[#e3bc55]">
+          <span className="inline-flex items-center rounded-full border border-[#e5bc5b]/45 bg-[#3a080d]/50 px-3.5 py-1 text-[10.5px] font-bold tracking-[0.14em] text-[#e5bc5b] uppercase">
             Kelas Kreatif untuk Semua
-          </p>
-          <h1 className="mt-2.5 text-3xl font-extrabold tracking-tight text-white sm:text-5xl lg:leading-[1.06]">
-            Mulai belajar, <span className="text-[#e3bc55]">tumbuh lebih jauh.</span>
+          </span>
+          <h1 className="font-display-serif mt-3.5 text-3xl font-bold tracking-tight text-white sm:text-5xl lg:leading-[1.08]">
+            Mulai belajar, <span className="text-[#e5bc5b]">tumbuh lebih jauh.</span>
           </h1>
-          <p className="mt-3.5 max-w-md text-sm leading-relaxed text-[#f2e5d8]">
+          <p className="mt-3.5 max-w-md text-sm leading-relaxed text-[#f2e5d8]/90">
             Kelas praktis untuk mengasah keterampilan desain, menulis, dan produktivitas.
             Mulai gratis, belajar sesuai ritmemu.
           </p>
@@ -1078,16 +1078,16 @@ export function CoursesView({
               onClick={() =>
                 catalogRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
               }
-              className="inline-flex h-11 items-center gap-2 rounded-lg bg-white px-4 text-xs font-extrabold text-[#6b1420] transition-colors duration-150 hover:bg-[#f6ebc8] whitespace-nowrap"
+              className="inline-flex h-10 items-center gap-2 rounded-full bg-[#e5bc5b] px-5 text-xs font-extrabold text-[#2d0a10] shadow-xs transition-colors duration-150 hover:bg-[#d8ab43] whitespace-nowrap"
             >
               Jelajahi kelas
-              <ArrowDown className="h-4 w-4" />
+              <ArrowDown className="h-3.5 w-3.5" />
             </button>
             {canManageCourses && (
               <button
                 type="button"
                 onClick={openCreateCourseModal}
-                className="inline-flex h-11 items-center gap-2 rounded-lg border border-[#e3bc55]/50 bg-[#6b1420] px-4 text-xs font-extrabold text-[#e3bc55] transition-colors duration-150 hover:bg-[#510d16] whitespace-nowrap"
+                className="inline-flex h-10 items-center gap-2 rounded-full border border-[#e5bc5b]/50 bg-[#3a080d]/70 px-4 text-xs font-extrabold text-[#e5bc5b] transition-colors duration-150 hover:bg-[#3a080d] whitespace-nowrap"
               >
                 <Plus className="h-4 w-4" />
                 Tambah Kelas / eCourse

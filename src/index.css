@@ -3,17 +3,17 @@
 :root {
   --ink: #2d0a10;
   --muted: #6e5357;
-  --primary: #6b1420;
-  --strong-primary: #510d16;
+  --primary: #570d14;
+  --strong-primary: #42080e;
   --gold: #9a7414;
-  --gold-light: #e3bc55;
-  --gold-bg: #f6ebc8;
-  --line: #eae0d0;
-  --canvas: #fbf8f3;
+  --gold-light: #e5bc5b;
+  --gold-bg: #fbf3dc;
+  --line: #e6dbc8;
+  --canvas: #fbf7ec;
   --surface: #ffffff;
   --sidebar: 264px;
-  --header: 68px;
-  --font-display: "Manrope", system-ui, -apple-system, sans-serif;
+  --header: 60px;
+  --font-display: "Playfair Display", Georgia, serif;
   --font-body: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 }
@@ -37,9 +37,13 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--gold);
-    outline-offset: 3px;
+    outline: 2px solid var(--gold-light);
+    outline-offset: 2px;
   }
+}
+
+.font-display-serif {
+  font-family: var(--font-display);
 }
 
 .tabular-nums {
@@ -48,6 +52,24 @@
 
 .font-mono-code {
   font-family: var(--font-mono);
+}
+
+/* Dark maroon sidebar custom scrollbar */
+.sidebar-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background: rgba(229, 188, 91, 0.28);
+  border-radius: 9999px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(229, 188, 91, 0.45);
 }
 
 /* Hero layered document motif in Gold & Maroon */
@@ -65,10 +87,10 @@
   width: 170px;
   height: 170px;
   border-radius: 9999px;
-  border: 1px solid rgba(227, 188, 85, 0.28);
+  border: 1px solid rgba(229, 188, 91, 0.28);
   box-shadow:
-    0 0 0 26px rgba(227, 188, 85, 0.07),
-    0 0 0 54px rgba(227, 188, 85, 0.03);
+    0 0 0 26px rgba(229, 188, 91, 0.07),
+    0 0 0 54px rgba(229, 188, 91, 0.03);
 }
 
 .product-hero-sheet {
@@ -77,7 +99,7 @@
   height: 110px;
   border-radius: 13px;
   background: #f6ebc8;
-  color: #6b1420;
+  color: #570d14;
   display: grid;
   place-items: center;
   transform: rotate(-10deg);
@@ -94,7 +116,7 @@
   z-index: -1;
 }
 
-/* Sidebar subtle concentric gold/sand ornament */
+/* Sidebar subtle concentric gold/maroon ornament */
 .side-promo {
   position: relative;
   overflow: hidden;
@@ -107,14 +129,14 @@
   width: 118px;
   height: 118px;
   border-radius: 9999px;
-  border: 1px solid #ead8aa;
+  border: 1px solid rgba(229, 188, 91, 0.22);
   top: -44px;
   right: -36px;
   z-index: -1;
   box-shadow:
-    0 0 0 14px rgba(246, 235, 200, 0.45),
-    0 0 0 15px #ead8aa,
-    0 0 0 28px rgba(246, 235, 200, 0.25);
+    0 0 0 14px rgba(229, 188, 91, 0.07),
+    0 0 0 15px rgba(229, 188, 91, 0.16),
+    0 0 0 28px rgba(229, 188, 91, 0.04);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -8,7 +8,6 @@ import { onAuthStateChanged, signOut, type User as FirebaseUser } from 'firebase
 import {
   AlertTriangle,
   ArrowRight,
-  BookOpen,
   ChevronDown,
   Coffee,
   Compass,
@@ -677,7 +676,7 @@ export default function App() {
   }));
 
   return (
-    <div className="min-h-screen bg-[#fbf8f3] text-[#2d0a10]">
+    <div className="min-h-screen bg-[#fbf7ec] text-[#2d0a10]">
       {activeTab === 'intro' ? (
         <IntroView
           totalCatalogCount={totalCatalogCount}
@@ -702,453 +701,497 @@ export default function App() {
               type="button"
               aria-label="Tutup menu samping"
               onClick={() => setMobileMenuOpen(false)}
-              className="fixed inset-0 z-30 bg-[#1f060a]/45 lg:hidden"
+              className="fixed inset-0 z-30 bg-[#1f060a]/55 lg:hidden"
             />
           )}
 
-          {/* Fixed Sidebar */}
+          {/* Fixed Deep Maroon Sidebar */}
           <aside
             aria-label="Navigasi utama"
-            className={`fixed inset-y-0 left-0 z-40 flex w-[264px] flex-col overflow-y-auto border-r border-[#eae0d0] bg-white px-4 py-6 transition-transform duration-200 lg:translate-x-0 ${
+            className={`sidebar-scroll fixed inset-y-0 left-0 z-40 flex w-[264px] flex-col overflow-y-auto border-r border-[#3a070d] bg-[#4e0b12] px-3.5 py-5 text-[#f6eadc] transition-transform duration-200 lg:translate-x-0 ${
               mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
             }`}
           >
-            <div className="flex items-center justify-between px-2">
+            {/* Brand Lockup */}
+            <div className="flex items-center justify-between px-1.5">
               <button
                 type="button"
                 onClick={() => navigateTo('intro')}
                 className="flex items-center gap-2.5 rounded-lg text-left"
               >
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[#6b1420] text-[#e3bc55] shadow-xs">
-              <BookOpen className="h-[18px] w-[18px]" />
-            </span>
-            <span className="text-[19px] font-extrabold tracking-tight text-[#2d0a10] whitespace-nowrap">
-              Mesin <span className="text-[#6b1420]">Digital</span>
-            </span>
-          </button>
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] border border-[#e5bc5b]/40 bg-[#66141d] text-[#e5bc5b] shadow-xs">
+                  <Sparkles className="h-[17px] w-[17px]" />
+                </span>
+                <span className="grid">
+                  <span className="font-display-serif text-[18px] font-bold leading-tight tracking-tight text-[#e5bc5b] whitespace-nowrap">
+                    Mesin Digital
+                  </span>
+                  <span className="text-[9.5px] font-bold tracking-[0.16em] text-[#f3e6d8]/75 uppercase whitespace-nowrap">
+                    Digital Hub Portal
+                  </span>
+                </span>
+              </button>
 
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(false)}
-            aria-label="Tutup menu"
-            className="inline-grid h-9 w-9 place-items-center rounded-lg text-[#6e5357] hover:bg-[#f8ecee] lg:hidden"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        <nav className="mt-7 grid gap-5" aria-label="Menu Mesin Digital">
-          <div>
-            <p className="mb-1.5 px-3 text-[11px] font-bold tracking-wide text-[#8c7275]">
-              Menu
-            </p>
-            <div className="grid gap-1">
-              {menuNav.map(({ id, label, icon: Icon }) => {
-                const isActive =
-                  activeTab === id && (id !== 'products' || selectedSection === 'all');
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-current={isActive ? 'page' : undefined}
-                    onClick={() =>
-                      id === 'products'
-                        ? navigateTo('products', null, null, 'all')
-                        : navigateTo(id)
-                    }
-                    className={`flex min-h-[42px] w-full items-center gap-2.5 rounded-[9px] px-3 text-left text-[13px] transition-colors duration-150 whitespace-nowrap ${
-                      isActive
-                        ? 'bg-[#f8ecee] font-extrabold text-[#6b1420]'
-                        : 'font-semibold text-[#6e5357] hover:bg-[#fbf8f3] hover:text-[#6b1420]'
-                    }`}
-                  >
-                    <Icon className="h-[17px] w-[17px] shrink-0" />
-                    <span className="truncate">{label}</span>
-                    {id === 'products' && (
-                      <span className="font-mono-code ml-auto text-[11px] text-[#8c7275] tabular-nums">
-                        {totalCatalogCount}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Tutup menu"
+                className="inline-grid h-9 w-9 place-items-center rounded-lg text-[#f3e6d8]/80 hover:bg-white/10 hover:text-white lg:hidden"
+              >
+                <X className="h-5 w-5" />
+              </button>
             </div>
-          </div>
 
-          {/* Categorized Digital Products Index */}
-          <div>
-            <p className="mb-1.5 px-3 text-[11px] font-bold tracking-wide text-[#8c7275]">
-              Kategori Produk
-            </p>
-            <div className="grid gap-0.5">
+            {/* Integrated Sidebar Search Bar */}
+            <div className="mt-4">
+              <div className="flex h-10 items-center gap-2 rounded-xl border border-white/20 bg-[#661921]/75 px-3 transition-colors focus-within:border-[#e5bc5b] focus-within:bg-[#6d1b24]">
+                <Search className="h-3.5 w-3.5 shrink-0 text-[#f3e6d8]/65" />
+                <input
+                  ref={searchInputRef}
+                  type="search"
+                  value={searchValue}
+                  onChange={(e) => handleSearchChange(e.target.value)}
+                  placeholder={searchPlaceholder}
+                  aria-label={searchPlaceholder}
+                  className="w-full min-w-0 bg-transparent text-xs text-white placeholder:text-[#f3e6d8]/55 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+                />
+                {searchValue ? (
+                  <button
+                    type="button"
+                    onClick={() => handleSearchChange('')}
+                    aria-label="Hapus pencarian"
+                    className="text-[#f3e6d8]/70 hover:text-white"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                ) : (
+                  <kbd className="font-mono-code hidden h-5 w-5 shrink-0 place-items-center rounded border border-white/20 bg-white/10 text-[10px] text-[#f3e6d8]/70 sm:grid">
+                    /
+                  </kbd>
+                )}
+              </div>
+            </div>
 
-              {CATALOG_SECTIONS.map((sec) => {
-                const isActive =
-                  activeTab === 'products' && selectedSection === sec.id;
-                const hasSubs = sec.subs.length > 1;
-                const isExpanded = hasSubs && expandedSidebarSection === sec.id;
-                const subCounts = sectionSubCountsMap.get(sec.id);
-
-                return (
-                  <div key={sec.id}>
-                    <div
-                      className={`flex min-h-[36px] w-full items-center rounded-[8px] transition-colors ${
-                        isActive
-                          ? 'bg-[#f8ecee] text-[#6b1420]'
-                          : 'text-[#6e5357] hover:bg-[#fbf8f3] hover:text-[#6b1420]'
-                      }`}
-                    >
+            <nav className="mt-5 grid gap-5" aria-label="Menu Mesin Digital">
+              <div>
+                <p className="mb-1.5 px-2.5 text-[10.5px] font-bold tracking-[0.12em] text-[#e5bc5b]/75 uppercase">
+                  Menu
+                </p>
+                <div className="grid gap-1">
+                  {menuNav.map(({ id, label, icon: Icon }) => {
+                    const isActive =
+                      activeTab === id && (id !== 'products' || selectedSection === 'all');
+                    return (
                       <button
+                        key={id}
                         type="button"
-                        aria-current={isActive && selectedSubIndex === -1 ? 'page' : undefined}
-                        onClick={() => handleSelectProductSection(sec.id, -1)}
-                        className={`flex min-w-0 flex-1 items-center gap-2 py-1.5 pl-3 pr-1.5 text-left text-[12.5px] whitespace-nowrap ${
-                          isActive ? 'font-extrabold' : 'font-semibold'
+                        aria-current={isActive ? 'page' : undefined}
+                        onClick={() =>
+                          id === 'products'
+                            ? navigateTo('products', null, null, 'all')
+                            : navigateTo(id)
+                        }
+                        className={`flex min-h-[38px] w-full items-center gap-2.5 rounded-[10px] px-3 text-left text-[12.5px] transition-colors duration-150 whitespace-nowrap ${
+                          isActive
+                            ? 'bg-[#e5bc5b] font-extrabold text-[#2d0a10] shadow-xs'
+                            : 'font-medium text-[#f5e8da]/90 hover:bg-white/10 hover:text-white'
                         }`}
                       >
-                        <span
-                          className="font-mono-code w-5 shrink-0 text-[11px] font-bold"
-                          style={{ color: isActive ? '#6b1420' : sec.col }}
-                        >
-                          {sec.code}
-                        </span>
-                        <span className="truncate">{sec.name}</span>
-                        {!isProductSectionFree(sec.id) && !hasFullAccess && (
-                          <Lock
-                            className="h-3 w-3 shrink-0 text-[#9a7414]"
-                            aria-label="Khusus Member Full Akses"
-                          />
-                        )}
-                        <span className="font-mono-code ml-auto text-[11px] text-[#8c7275] tabular-nums">
-                          {sectionCountsMap.get(sec.id) ?? sec.count}
-                        </span>
-                      </button>
-
-                      {hasSubs ? (
-                        <button
-                          type="button"
-                          aria-expanded={isExpanded}
-                          aria-label={`${isExpanded ? 'Tutup' : 'Buka'} sub kategori ${sec.name}`}
-                          onClick={() =>
-                            setExpandedSidebarSection((prev) =>
-                              prev === sec.id ? null : sec.id
-                            )
-                          }
-                          className="mr-1 inline-grid h-7 w-7 shrink-0 place-items-center rounded-md text-[#8c7275] hover:bg-black/5 hover:text-[#6b1420]"
-                        >
-                          <ChevronDown
-                            className={`h-3.5 w-3.5 transition-transform duration-150 ${
-                              isExpanded ? 'rotate-180 text-[#6b1420]' : ''
+                        <Icon
+                          className={`h-[16px] w-[16px] shrink-0 ${
+                            isActive ? 'text-[#4e0b12]' : 'text-[#e5bc5b]/85'
+                          }`}
+                        />
+                        <span className="truncate">{label}</span>
+                        {id === 'products' && (
+                          <span
+                            className={`font-mono-code ml-auto rounded-full px-2 py-0.5 text-[10.5px] font-bold tabular-nums ${
+                              isActive
+                                ? 'bg-[#4e0b12]/15 text-[#2d0a10]'
+                                : 'bg-[#38070c]/85 text-[#f3e6d8]/85'
                             }`}
-                          />
-                        </button>
-                      ) : (
-                        <span className="w-2 shrink-0" />
-                      )}
-                    </div>
+                          >
+                            {totalCatalogCount}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
-                    {isExpanded && (
-                      <div className="ml-4 mt-0.5 mb-1.5 grid gap-0.5 border-l border-[#eae0d0] pl-2.5">
-                        <button
-                          type="button"
-                          aria-current={
-                            isActive && selectedSubIndex === -1 ? 'page' : undefined
-                          }
-                          onClick={() => handleSelectProductSection(sec.id, -1)}
-                          className={`flex min-h-[30px] w-full items-center justify-between gap-2 rounded-md px-2.5 text-left text-[11.5px] transition-colors ${
-                            isActive && selectedSubIndex === -1
-                              ? 'bg-[#2d0a10] font-bold text-[#e3bc55]'
-                              : 'font-semibold text-[#6e5357] hover:bg-[#fbf8f3] hover:text-[#2d0a10]'
+              {/* Categorized Digital Products Index */}
+              <div>
+                <p className="mb-1.5 px-2.5 text-[10.5px] font-bold tracking-[0.12em] text-[#e5bc5b]/75 uppercase">
+                  Kategori Produk
+                </p>
+                <div className="grid gap-1">
+                  {CATALOG_SECTIONS.map((sec) => {
+                    const isActive =
+                      activeTab === 'products' && selectedSection === sec.id;
+                    const hasSubs = sec.subs.length > 1;
+                    const isExpanded = hasSubs && expandedSidebarSection === sec.id;
+                    const subCounts = sectionSubCountsMap.get(sec.id);
+
+                    return (
+                      <div key={sec.id}>
+                        <div
+                          className={`flex min-h-[36px] w-full items-center rounded-[10px] transition-colors ${
+                            isActive
+                              ? 'bg-[#e5bc5b] text-[#2d0a10] shadow-xs'
+                              : 'text-[#f5e8da]/90 hover:bg-white/10 hover:text-white'
                           }`}
                         >
-                          <span className="truncate">Semua</span>
-                          <span className="font-mono-code text-[10px] opacity-80 tabular-nums">
-                            {sectionCountsMap.get(sec.id) ?? sec.count}
-                          </span>
-                        </button>
-
-                        {sec.subs.map((subName, idx) => {
-                          const isSubActive = isActive && selectedSubIndex === idx;
-                          const subCount = subCounts?.get(idx) ?? 0;
-                          return (
-                            <button
-                              key={`${sec.id}-sub-${idx}`}
-                              type="button"
-                              aria-current={isSubActive ? 'page' : undefined}
-                              onClick={() => handleSelectProductSection(sec.id, idx)}
-                              className={`flex min-h-[30px] w-full items-center justify-between gap-2 rounded-md px-2.5 text-left text-[11.5px] transition-colors ${
-                                isSubActive
-                                  ? 'bg-[#2d0a10] font-bold text-[#e3bc55]'
-                                  : 'font-semibold text-[#6e5357] hover:bg-[#fbf8f3] hover:text-[#2d0a10]'
+                          <button
+                            type="button"
+                            aria-current={isActive && selectedSubIndex === -1 ? 'page' : undefined}
+                            onClick={() => handleSelectProductSection(sec.id, -1)}
+                            className={`flex min-w-0 flex-1 items-center gap-2 py-1.5 pl-3 pr-1.5 text-left text-[12.5px] whitespace-nowrap ${
+                              isActive ? 'font-extrabold' : 'font-medium'
+                            }`}
+                          >
+                            <span
+                              className={`font-mono-code w-5 shrink-0 text-[10.5px] font-bold ${
+                                isActive ? 'text-[#4e0b12]' : 'text-[#e5bc5b]'
                               }`}
                             >
-                              <span className="truncate">{subName}</span>
+                              {sec.code}
+                            </span>
+                            <span className="truncate">{sec.name}</span>
+                            {!isProductSectionFree(sec.id) && !hasFullAccess && (
+                              <Lock
+                                className={`h-3 w-3 shrink-0 ${
+                                  isActive ? 'text-[#4e0b12]/80' : 'text-[#e5bc5b]/80'
+                                }`}
+                                aria-label="Khusus Member Full Akses"
+                              />
+                            )}
+                            <span
+                              className={`font-mono-code ml-auto rounded-full px-2 py-0.5 text-[10.5px] font-bold tabular-nums ${
+                                isActive
+                                  ? 'bg-[#4e0b12]/15 text-[#2d0a10]'
+                                  : 'bg-[#38070c]/85 text-[#f3e6d8]/85'
+                              }`}
+                            >
+                              {sectionCountsMap.get(sec.id) ?? sec.count}
+                            </span>
+                          </button>
+
+                          {hasSubs ? (
+                            <button
+                              type="button"
+                              aria-expanded={isExpanded}
+                              aria-label={`${isExpanded ? 'Tutup' : 'Buka'} sub kategori ${sec.name}`}
+                              onClick={() =>
+                                setExpandedSidebarSection((prev) =>
+                                  prev === sec.id ? null : sec.id
+                                )
+                              }
+                              className={`mr-1 inline-grid h-7 w-7 shrink-0 place-items-center rounded-md ${
+                                isActive
+                                  ? 'text-[#2d0a10] hover:bg-[#4e0b12]/10'
+                                  : 'text-[#f3e6d8]/75 hover:bg-white/10 hover:text-white'
+                              }`}
+                            >
+                              <ChevronDown
+                                className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                                  isExpanded ? 'rotate-180' : ''
+                                }`}
+                              />
+                            </button>
+                          ) : (
+                            <span className="w-2 shrink-0" />
+                          )}
+                        </div>
+
+                        {isExpanded && (
+                          <div className="ml-4 mt-1 mb-1.5 grid gap-0.5 border-l border-white/15 pl-2.5">
+                            <button
+                              type="button"
+                              aria-current={
+                                isActive && selectedSubIndex === -1 ? 'page' : undefined
+                              }
+                              onClick={() => handleSelectProductSection(sec.id, -1)}
+                              className={`flex min-h-[30px] w-full items-center justify-between gap-2 rounded-lg px-2.5 text-left text-[11.5px] transition-colors ${
+                                isActive && selectedSubIndex === -1
+                                  ? 'bg-[#38070c] font-bold text-[#e5bc5b]'
+                                  : 'font-medium text-[#f3e6d8]/80 hover:bg-white/10 hover:text-white'
+                              }`}
+                            >
+                              <span className="truncate">Semua</span>
                               <span className="font-mono-code text-[10px] opacity-80 tabular-nums">
-                                {subCount}
+                                {sectionCountsMap.get(sec.id) ?? sec.count}
                               </span>
                             </button>
-                          );
-                        })}
+
+                            {sec.subs.map((subName, idx) => {
+                              const isSubActive = isActive && selectedSubIndex === idx;
+                              const subCount = subCounts?.get(idx) ?? 0;
+                              return (
+                                <button
+                                  key={`${sec.id}-sub-${idx}`}
+                                  type="button"
+                                  aria-current={isSubActive ? 'page' : undefined}
+                                  onClick={() => handleSelectProductSection(sec.id, idx)}
+                                  className={`flex min-h-[30px] w-full items-center justify-between gap-2 rounded-lg px-2.5 text-left text-[11.5px] transition-colors ${
+                                    isSubActive
+                                      ? 'bg-[#38070c] font-bold text-[#e5bc5b]'
+                                      : 'font-medium text-[#f3e6d8]/80 hover:bg-white/10 hover:text-white'
+                                  }`}
+                                >
+                                  <span className="truncate">{subName}</span>
+                                  <span className="font-mono-code text-[10px] opacity-80 tabular-nums">
+                                    {subCount}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          <div>
-            <p className="mb-1.5 px-3 text-[11px] font-bold tracking-wide text-[#8c7275]">
-              Lainnya
-            </p>
-            <div className="grid gap-1">
-              {secondaryNav.map(({ id, label, icon: Icon }) => {
-                const isActive = activeTab === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-current={isActive ? 'page' : undefined}
-                    onClick={() => navigateTo(id)}
-                    className={`flex min-h-[40px] w-full items-center gap-2.5 rounded-[9px] px-3 text-left text-[13px] transition-colors duration-150 whitespace-nowrap ${
-                      isActive
-                        ? 'bg-[#f8ecee] font-extrabold text-[#6b1420]'
-                        : 'font-semibold text-[#6e5357] hover:bg-[#fbf8f3] hover:text-[#6b1420]'
-                    }`}
-                  >
-                    <Icon className="h-[17px] w-[17px] shrink-0" />
-                    <span className="truncate">{label}</span>
-                  </button>
-                );
-              })}
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  setTraktirOpen(true);
-                }}
-                className="flex min-h-[40px] w-full items-center gap-2.5 rounded-[9px] px-3 text-left text-[13px] font-semibold text-[#6e5357] transition-colors duration-150 hover:bg-[#fbf3e2] hover:text-[#6b1420] whitespace-nowrap"
-              >
-                <Coffee className="h-[17px] w-[17px] shrink-0 text-[#9a7414]" />
-                <span className="truncate">Traktir Kopi</span>
-              </button>
-              {member && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    handleLogout();
-                  }}
-                  className="flex min-h-[40px] w-full items-center gap-2.5 rounded-[9px] px-3 text-left text-[13px] font-semibold text-[#932e4c] transition-colors duration-150 hover:bg-[#fff0f2] whitespace-nowrap"
-                >
-                  <LogOut className="h-[17px] w-[17px] shrink-0" />
-                  <span className="truncate">Keluar</span>
-                </button>
-              )}
-            </div>
-          </div>
-        </nav>
-
-        <div className="mt-auto pt-6">
-          <div className="side-promo rounded-[13px] border border-[#e3cc98] bg-[#fbf3e2] p-4">
-            <div className="mb-2.5 grid h-8 w-8 place-items-center rounded-lg bg-[#6b1420] text-[#e3bc55] shadow-xs">
-              {member && !hasFullAccess ? (
-                <Crown className="h-4 w-4" />
-              ) : (
-                <Sparkles className="h-4 w-4" />
-              )}
-            </div>
-            <strong className="block text-xs font-extrabold text-[#2d0a10]">
-              {member
-                ? hasFullAccess
-                  ? 'Progres belajarmu'
-                  : 'Paket Gratis Aktif'
-                : 'Akses kelas & produk'}
-            </strong>
-            <p className="mt-1 text-[11px] leading-relaxed text-[#6e5357]">
-              {member
-                ? hasFullAccess
-                  ? totalLessonsCount > 0
-                    ? `${completedLessons.size} dari ${totalLessonsCount} pelajaran selesai.`
-                    : 'Akses penuh ke seluruh kelas dan 9 kategori aktif.'
-                  : 'Terbatas ke E-Course Editing TikTok & 3 kategori produk. Upgrade untuk Full Akses.'
-                : 'Daftar gratis untuk 1 kelas & 3 kategori pilihan, atau beli Full Akses.'}
-            </p>
-            {member && !hasFullAccess ? (
-              <a
-                href={UPGRADE_FULL_ACCESS_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-3 inline-flex items-center gap-1.5 text-xs font-extrabold text-[#6b1420] hover:underline whitespace-nowrap"
-              >
-                Upgrade Full Akses
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
-            ) : (
-              <button
-                type="button"
-                onClick={() =>
-                  member ? navigateTo('learning') : setAuthModalMode('signup')
-                }
-                className="mt-3 inline-flex items-center gap-1.5 text-xs font-extrabold text-[#6b1420] hover:underline whitespace-nowrap"
-              >
-                {member ? 'Lihat progres' : 'Daftar gratis'}
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
-
-          <small className="mt-4 block px-1 text-[11px] text-[#8c7275]">
-            © {new Date().getFullYear()} Mesin Digital
-          </small>
-        </div>
-      </aside>
-
-      {/* Main Workspace */}
-      <div className="lg:pl-[264px]">
-        {/* Sticky Topbar */}
-        <header className="sticky top-0 z-20 flex h-[64px] items-center justify-between gap-4 border-b border-[#eae0d0] bg-white px-4 sm:h-[68px] sm:px-8">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Buka menu navigasi"
-              className="inline-grid h-11 w-11 shrink-0 place-items-center rounded-lg text-[#6e5357] hover:bg-[#f8ecee] hover:text-[#6b1420] lg:hidden"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-            <span className="truncate text-sm font-extrabold text-[#2d0a10] sm:text-[15px]">
-              {topbarTitle}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-3 shrink-0">
-            <div className="flex h-10 w-[160px] items-center gap-2 rounded-[9px] border border-[#eae0d0] bg-[#fbf8f3] px-3 focus-within:border-[#9a7414] sm:w-[270px]">
-              <Search className="h-4 w-4 shrink-0 text-[#8c7275]" />
-              <input
-                ref={searchInputRef}
-                type="search"
-                value={searchValue}
-                onChange={(e) => handleSearchChange(e.target.value)}
-                placeholder={searchPlaceholder}
-                aria-label={searchPlaceholder}
-                className="w-full min-w-0 bg-transparent text-xs text-[#2d0a10] placeholder:text-[#8c7275] focus:outline-none [&::-webkit-search-cancel-button]:hidden"
-              />
-              {searchValue ? (
-                <button
-                  type="button"
-                  onClick={() => handleSearchChange('')}
-                  aria-label="Hapus pencarian"
-                  className="text-[#8c7275] hover:text-[#2d0a10]"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              ) : (
-                <kbd className="font-mono-code hidden h-5 w-5 shrink-0 place-items-center rounded border border-[#eae0d0] bg-white text-[11px] text-[#8c7275] sm:grid">
-                  /
-                </kbd>
-              )}
-            </div>
-
-            {member ? (
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => navigateTo('account')}
-                  className="flex h-10 items-center gap-2 rounded-[9px] bg-[#f8ecee] pl-1 pr-3 text-xs font-extrabold text-[#6b1420] transition-colors duration-150 hover:bg-[#f2dde1] whitespace-nowrap shrink-0"
-                >
-                  {memberProfile.avatarDataUrl || member.avatarDataUrl ? (
-                    <img
-                      src={memberProfile.avatarDataUrl || member.avatarDataUrl}
-                      alt={member.name}
-                      referrerPolicy="no-referrer"
-                      className="h-8 w-8 rounded-[7px] object-cover"
-                    />
-                  ) : (
-                    <span className="grid h-8 w-8 place-items-center rounded-[7px] bg-[#6b1420] text-[#e3bc55] text-xs font-extrabold">
-                      {memberInitials || 'MD'}
-                    </span>
-                  )}
-                  <span className="hidden max-w-[120px] truncate sm:inline">
-                    {member.name}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  aria-label="Keluar dari akun"
-                  title="Keluar"
-                  className="inline-flex h-10 items-center gap-1.5 rounded-[9px] border border-[#eae0d0] bg-white px-3 text-xs font-bold text-[#6e5357] transition-colors duration-150 hover:border-[#f0c7d0] hover:bg-[#fff0f2] hover:text-[#932e4c] whitespace-nowrap shrink-0"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Keluar</span>
-                </button>
+                    );
+                  })}
+                </div>
               </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setAuthModalMode('login')}
-                className="inline-flex h-10 items-center justify-center rounded-[9px] bg-[#6b1420] px-4 text-xs font-extrabold text-white shadow-xs transition-colors duration-150 hover:bg-[#510d16] whitespace-nowrap shrink-0"
-              >
-                Masuk
-              </button>
-            )}
-          </div>
-        </header>
 
-        {/* Main Content */}
-        <main className="mx-auto w-full max-w-[1360px] px-4 py-6 sm:px-8 sm:py-8">
-          {pendingVerificationEmail && !member && (
-            <div
-              role="status"
-              className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e3cc98] bg-[#fbf3e2] px-4 py-3 text-xs text-[#4d2c31]"
-            >
               <div>
-                <p className="font-extrabold text-[#2d0a10]">
-                  Aktivasi email diperlukan untuk {pendingVerificationEmail}
+                <p className="mb-1.5 px-2.5 text-[10.5px] font-bold tracking-[0.12em] text-[#e5bc5b]/75 uppercase">
+                  Lainnya
                 </p>
-                <p className="mt-0.5 text-[11px] text-[#6e5357]">
-                  Klik tautan aktivasi di kotak masuk emailmu (cek juga folder Spam), lalu tekan tombol Verifikasi Email.
-                </p>
+                <div className="grid gap-1">
+                  {secondaryNav.map(({ id, label, icon: Icon }) => {
+                    const isActive = activeTab === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        aria-current={isActive ? 'page' : undefined}
+                        onClick={() => navigateTo(id)}
+                        className={`flex min-h-[38px] w-full items-center gap-2.5 rounded-[10px] px-3 text-left text-[12.5px] transition-colors duration-150 whitespace-nowrap ${
+                          isActive
+                            ? 'bg-[#e5bc5b] font-extrabold text-[#2d0a10] shadow-xs'
+                            : 'font-medium text-[#f5e8da]/90 hover:bg-white/10 hover:text-white'
+                        }`}
+                      >
+                        <Icon
+                          className={`h-[16px] w-[16px] shrink-0 ${
+                            isActive ? 'text-[#4e0b12]' : 'text-[#e5bc5b]/85'
+                          }`}
+                        />
+                        <span className="truncate">{label}</span>
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setTraktirOpen(true);
+                    }}
+                    className="flex min-h-[38px] w-full items-center gap-2.5 rounded-[10px] px-3 text-left text-[12.5px] font-medium text-[#f5e8da]/90 transition-colors duration-150 hover:bg-white/10 hover:text-[#e5bc5b] whitespace-nowrap"
+                  >
+                    <Coffee className="h-[16px] w-[16px] shrink-0 text-[#e5bc5b]" />
+                    <span className="truncate">Traktir Kopi</span>
+                  </button>
+                  {member && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        handleLogout();
+                      }}
+                      className="flex min-h-[38px] w-full items-center gap-2.5 rounded-[10px] px-3 text-left text-[12.5px] font-medium text-[#ffb8c2] transition-colors duration-150 hover:bg-white/10 hover:text-white whitespace-nowrap"
+                    >
+                      <LogOut className="h-[16px] w-[16px] shrink-0" />
+                      <span className="truncate">Keluar</span>
+                    </button>
+                  )}
+                </div>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setAuthModalMode('verify')}
-                  className="inline-flex h-9 items-center rounded-lg bg-[#6b1420] px-3.5 text-xs font-bold text-white hover:bg-[#510d16] whitespace-nowrap"
-                >
-                  Verifikasi Email
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    void signOut(auth);
-                    setPendingVerificationEmail(null);
-                  }}
-                  className="inline-flex h-9 items-center rounded-lg border border-[#e3cc98] bg-white px-3 text-xs font-bold text-[#6e5357] hover:text-[#932e4c] whitespace-nowrap"
-                >
-                  Keluar
-                </button>
-              </div>
-            </div>
-          )}
+            </nav>
 
-          {notice && (
-            <div
-              role="status"
-              className="mb-5 flex items-center justify-between gap-3 rounded-xl border border-[#e3cc98] bg-[#fbf3e2] px-4 py-2.5 text-xs font-bold text-[#510d16]"
-            >
-              <span>{notice}</span>
-              <button
-                type="button"
-                onClick={() => setNotice('')}
-                aria-label="Tutup pemberitahuan"
-                className="inline-grid h-7 w-7 shrink-0 place-items-center rounded-md hover:bg-white/60"
-              >
-                <X className="h-4 w-4" />
-              </button>
+            <div className="mt-auto pt-6">
+              <div className="side-promo rounded-[14px] border border-[#e5bc5b]/30 bg-[#3a070d]/90 p-4">
+                <div className="mb-2.5 grid h-8 w-8 place-items-center rounded-lg bg-[#e5bc5b] text-[#3a070d] shadow-xs">
+                  {member && !hasFullAccess ? (
+                    <Crown className="h-4 w-4" />
+                  ) : (
+                    <Sparkles className="h-4 w-4" />
+                  )}
+                </div>
+                <strong className="block text-xs font-extrabold text-white">
+                  {member
+                    ? hasFullAccess
+                      ? 'Progres belajarmu'
+                      : 'Paket Gratis Aktif'
+                    : 'Akses kelas & produk'}
+                </strong>
+                <p className="mt-1 text-[11px] leading-relaxed text-[#f3e6d8]/75">
+                  {member
+                    ? hasFullAccess
+                      ? totalLessonsCount > 0
+                        ? `${completedLessons.size} dari ${totalLessonsCount} pelajaran selesai.`
+                        : 'Akses penuh ke seluruh kelas dan 9 kategori aktif.'
+                      : 'Terbatas ke E-Course Editing TikTok & 3 kategori produk. Upgrade untuk Full Akses.'
+                    : 'Daftar gratis untuk 1 kelas & 3 kategori pilihan, atau beli Full Akses.'}
+                </p>
+                {member && !hasFullAccess ? (
+                  <a
+                    href={UPGRADE_FULL_ACCESS_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-3 inline-flex items-center gap-1.5 text-xs font-extrabold text-[#e5bc5b] hover:underline whitespace-nowrap"
+                  >
+                    Upgrade Full Akses
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      member ? navigateTo('learning') : setAuthModalMode('signup')
+                    }
+                    className="mt-3 inline-flex items-center gap-1.5 text-xs font-extrabold text-[#e5bc5b] hover:underline whitespace-nowrap"
+                  >
+                    {member ? 'Lihat progres' : 'Daftar gratis'}
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <small className="mt-4 block px-1 text-[11px] text-[#f3e6d8]/55">
+                © {new Date().getFullYear()} Mesin Digital
+              </small>
             </div>
-          )}
+          </aside>
+
+          {/* Main Workspace */}
+          <div className="lg:pl-[264px]">
+            {/* Slim Warm-Cream Utility Bar */}
+            <header className="sticky top-0 z-20 flex h-[58px] items-center justify-between gap-4 border-b border-[#e6dbc8] bg-[#fbf7ec]/95 px-4 backdrop-blur-xs sm:px-8">
+              <div className="flex items-center gap-3 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(true)}
+                  aria-label="Buka menu navigasi"
+                  className="inline-grid h-10 w-10 shrink-0 place-items-center rounded-lg text-[#570d14] hover:bg-[#efe6d4] lg:hidden"
+                >
+                  <Menu className="h-5 w-5" />
+                </button>
+                <span className="truncate text-xs font-bold tracking-wide text-[#570d14] sm:text-sm">
+                  {topbarTitle}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => navigateTo('intro')}
+                  className="hidden h-9 items-center gap-1.5 rounded-full border border-[#e6dbc8] bg-white px-3.5 text-xs font-bold text-[#570d14] transition-colors hover:border-[#d4be96] hover:bg-[#fbf3dc] sm:inline-flex whitespace-nowrap shrink-0"
+                >
+                  <Home className="h-3.5 w-3.5 text-[#9a7414]" />
+                  Beranda
+                </button>
+
+                {member ? (
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => navigateTo('account')}
+                      className="flex h-9 items-center gap-2 rounded-full border border-[#e6dbc8] bg-white pl-1 pr-3 text-xs font-extrabold text-[#570d14] transition-colors duration-150 hover:border-[#d4be96] hover:bg-[#fbf3dc] whitespace-nowrap shrink-0"
+                    >
+                      {memberProfile.avatarDataUrl || member.avatarDataUrl ? (
+                        <img
+                          src={memberProfile.avatarDataUrl || member.avatarDataUrl}
+                          alt={member.name}
+                          referrerPolicy="no-referrer"
+                          className="h-7 w-7 rounded-full object-cover"
+                        />
+                      ) : (
+                        <span className="grid h-7 w-7 place-items-center rounded-full bg-[#570d14] text-[#e5bc5b] text-[11px] font-extrabold">
+                          {memberInitials || 'MD'}
+                        </span>
+                      )}
+                      <span className="hidden max-w-[120px] truncate sm:inline">
+                        {member.name}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      aria-label="Keluar dari akun"
+                      title="Keluar"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#e6dbc8] bg-white px-3 text-xs font-bold text-[#6e5357] transition-colors duration-150 hover:border-[#f0c7d0] hover:bg-[#fff0f2] hover:text-[#932e4c] whitespace-nowrap shrink-0"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">Keluar</span>
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setAuthModalMode('login')}
+                    className="inline-flex h-9 items-center justify-center rounded-full bg-[#570d14] px-4 text-xs font-extrabold text-[#e5bc5b] shadow-xs transition-colors duration-150 hover:bg-[#42080e] whitespace-nowrap shrink-0"
+                  >
+                    Masuk
+                  </button>
+                )}
+              </div>
+            </header>
+
+            {/* Main Content */}
+            <main className="mx-auto w-full max-w-[1380px] px-4 py-6 sm:px-8 sm:py-7">
+              {pendingVerificationEmail && !member && (
+                <div
+                  role="status"
+                  className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e3cc98] bg-[#fbf3dc] px-4 py-3 text-xs text-[#4d2c31]"
+                >
+                  <div>
+                    <p className="font-extrabold text-[#2d0a10]">
+                      Aktivasi email diperlukan untuk {pendingVerificationEmail}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[#6e5357]">
+                      Klik tautan aktivasi di kotak masuk emailmu (cek juga folder Spam), lalu tekan tombol Verifikasi Email.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setAuthModalMode('verify')}
+                      className="inline-flex h-9 items-center rounded-lg bg-[#570d14] px-3.5 text-xs font-bold text-white hover:bg-[#42080e] whitespace-nowrap"
+                    >
+                      Verifikasi Email
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void signOut(auth);
+                        setPendingVerificationEmail(null);
+                      }}
+                      className="inline-flex h-9 items-center rounded-lg border border-[#e3cc98] bg-white px-3 text-xs font-bold text-[#6e5357] hover:text-[#932e4c] whitespace-nowrap"
+                    >
+                      Keluar
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {notice && (
+                <div
+                  role="status"
+                  className="mb-5 flex items-center justify-between gap-3 rounded-xl border border-[#e3cc98] bg-[#fbf3dc] px-4 py-2.5 text-xs font-bold text-[#570d14]"
+                >
+                  <span>{notice}</span>
+                  <button
+                    type="button"
+                    onClick={() => setNotice('')}
+                    aria-label="Tutup pemberitahuan"
+                    className="inline-grid h-7 w-7 shrink-0 place-items-center rounded-md hover:bg-white/60"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
 
           {activeTab === 'products' && (
             <ProductsView

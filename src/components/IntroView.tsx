@@ -148,16 +148,16 @@ export function IntroView({
         <section className="grid items-center gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12">
           {/* Left Copy Column */}
           <div>
-            <p className="inline-flex items-center gap-2 text-xs font-bold tracking-wide text-[#f4b41a]">
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#e5bc5b]/45 bg-[#3a080d]/50 px-3.5 py-1 text-[10.5px] font-bold tracking-[0.14em] text-[#e5bc5b] uppercase">
               <Sparkles className="h-3.5 w-3.5 shrink-0" />
               <span>
                 Portal Resmi Mesin Digital · {sectionsSummary.length} Kategori &amp; {totalCoursesCount} Kelas Interaktif
               </span>
-            </p>
+            </span>
 
-            <h1 className="mt-4 max-w-2xl text-[clamp(2.1rem,4.1vw,3.45rem)] font-extrabold leading-[1.09] tracking-tight text-white">
+            <h1 className="font-display-serif mt-4 max-w-2xl text-[clamp(2.15rem,4.2vw,3.55rem)] font-bold leading-[1.09] tracking-tight text-white">
               Satu Katalog Lengkap untuk{' '}
-              <span className="text-[#f4b41a]">
+              <span className="text-[#e5bc5b]">
                 Tools, Kelas Video,
               </span>{' '}
               dan Aset Digital Siap Pakai.

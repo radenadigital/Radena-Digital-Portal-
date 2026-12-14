@@ -9,8 +9,10 @@ import {
   ChevronUp,
   Copy,
   Crown,
+  Download,
   ExternalLink,
   FolderPlus,
+  Image as ImageIcon,
   KeyRound,
   LogOut,
   Pencil,
@@ -111,7 +113,8 @@ export function AdminView({
   const [copiedHost, setCopiedHost] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
 
-  const [adminTab, setAdminTab] = useState<'course' | 'ecourse' | 'users' | 'members'>('course');
+  const [adminTab, setAdminTab] = useState<'course' | 'ecourse' | 'users' | 'members' | 'promo'>('course');
+  const [copiedPromoId, setCopiedPromoId] = useState<string | null>(null);
 
   // Interactive Course Form
   const [courseTitle, setCourseTitle] = useState('');
@@ -981,6 +984,20 @@ export function AdminView({
         >
           <Crown className="h-4 w-4" />
           Whitelist Full Akses ({fullAccessMembers.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={adminTab === 'promo'}
+          onClick={() => setAdminTab('promo')}
+          className={`inline-flex h-10 items-center gap-2 rounded-lg px-4 text-xs font-bold transition-colors whitespace-nowrap ${
+            adminTab === 'promo'
+              ? 'bg-[#6b1420] text-white'
+              : 'text-[#6e5357] hover:bg-[#fbf8f3]'
+          }`}
+        >
+          <ImageIcon className="h-4 w-4" />
+          Promo Medsos (3)
         </button>
       </div>
 
@@ -2082,7 +2099,7 @@ export function AdminView({
             </div>
           );
         })()
-      ) : (
+      ) : adminTab === 'members' ? (
         /* TAB 4: Full Access Member Whitelist */
         <div className="grid gap-8 lg:grid-cols-[1.05fr_1fr] lg:items-start">
           <form
@@ -2192,6 +2209,131 @@ export function AdminView({
             )}
           </div>
         </div>
+      ) : (
+        /* TAB 5: Social Media Promo Downloads */
+        (() => {
+          const promoAssets = [
+            {
+              id: 'feed-1x1',
+              label: 'Feed Kotak (1:1)',
+              channels: 'Instagram Feed · Facebook · Threads',
+              fileName: 'promo-mesin-digital-feed-1x1.jpg',
+              src: '/assets/promo/promo-mesin-digital-feed-1x1.jpg',
+              aspectClass: 'aspect-square',
+              caption:
+                'Masih cari tools, eCourse, dan aset digital secara terpisah? Sekarang semua sudah rapi di 1 portal: Mesin Digital!\n\n✅ Daftar GRATIS (aktivasi email): langsung dapat akses E-Course Editing TikTok + 3 kategori (Direktori AI, Portofolio, Video & Referensi).\n👑 Upgrade FULL AKSES: buka 1.419+ koleksi (14 Tools Web, 14 eBook, 123 eCourse, 371 Aset Digital & Bonus).\n\nCoba gratis sekarang di: https://aset-digital.netlify.app',
+            },
+            {
+              id: 'story-9x16',
+              label: 'Story & Reels (9:16)',
+              channels: 'IG Story · TikTok · Status WhatsApp',
+              fileName: 'promo-mesin-digital-story-9x16.jpg',
+              src: '/assets/promo/promo-mesin-digital-story-9x16.jpg',
+              aspectClass: 'aspect-[9/16] max-h-[420px] mx-auto',
+              caption:
+                'Buat kamu yang lagi bangun bisnis atau konten digital, coba dulu paket GRATIS di Mesin Digital (cukup aktivasi email): langsung kebuka E-Course Editing TikTok + Direktori AI & Portofolio!\n\nMau buka semua 1.419+ produk & eCourse? Tinggal upgrade ke Full Akses.\nCek langsung di: https://aset-digital.netlify.app',
+            },
+            {
+              id: 'banner-16x9',
+              label: 'Banner Lebar (16:9)',
+              channels: 'Header Facebook · X/Twitter · YouTube · Blog',
+              fileName: 'promo-mesin-digital-banner-16x9.jpg',
+              src: '/assets/promo/promo-mesin-digital-banner-16x9.jpg',
+              aspectClass: 'aspect-video',
+              caption:
+                'Satu Portal Lengkap untuk Tools Bisnis, eCourse Video & Aset Digital Siap Pakai. Jelajahi 1.419+ koleksi terkurasi di https://aset-digital.netlify.app — daftar gratis sekarang!',
+            },
+          ];
+
+          async function handleCopyCaption(id: string, text: string) {
+            try {
+              await navigator.clipboard.writeText(text);
+              setCopiedPromoId(id);
+              onNotify('Teks caption berhasil disalin.');
+              setTimeout(() => setCopiedPromoId(null), 2000);
+            } catch {
+              setCopiedPromoId(null);
+            }
+          }
+
+          return (
+            <div className="grid gap-6">
+              <div className="rounded-2xl border border-[#eae0d0] bg-white p-6">
+                <h2 className="text-lg font-extrabold text-[#2d0a10]">
+                  Materi Promosi Media Sosial
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-[#6e5357]">
+                  Unduh gambar promosi siap pakai di bawah ini untuk dibagikan di Instagram, TikTok, Status WhatsApp, Facebook, atau banner website. Kamu juga bisa langsung menyalin caption-nya.
+                </p>
+
+                <div className="mt-6 grid gap-6 lg:grid-cols-3 lg:items-start">
+                  {promoAssets.map((asset) => (
+                    <article
+                      key={asset.id}
+                      className="flex flex-col gap-3.5 rounded-2xl border border-[#eae0d0] bg-[#fbf8f3] p-4"
+                    >
+                      <div>
+                        <p className="text-sm font-extrabold text-[#2d0a10]">
+                          {asset.label}
+                        </p>
+                        <p className="text-[11px] font-medium text-[#6e5357]">
+                          {asset.channels}
+                        </p>
+                      </div>
+
+                      <div className="overflow-hidden rounded-xl border border-[#eae0d0] bg-[#2d0a10] p-2">
+                        <img
+                          src={asset.src}
+                          alt={`Gambar promosi ${asset.label} Mesin Digital`}
+                          referrerPolicy="no-referrer"
+                          className={`w-full rounded-lg object-contain ${asset.aspectClass}`}
+                        />
+                      </div>
+
+                      <div className="rounded-xl border border-[#eae0d0] bg-white p-3">
+                        <p className="text-[11px] font-bold text-[#9a7414]">
+                          Saran Caption
+                        </p>
+                        <p className="mt-1 whitespace-pre-line text-[11px] leading-relaxed text-[#4d2c31] line-clamp-5">
+                          {asset.caption}
+                        </p>
+                      </div>
+
+                      <div className="mt-auto grid grid-cols-2 gap-2">
+                        <a
+                          href={asset.src}
+                          download={asset.fileName}
+                          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[#6b1420] px-3 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#510d16] whitespace-nowrap"
+                        >
+                          <Download className="h-3.5 w-3.5 text-[#e3bc55]" />
+                          Unduh Gambar
+                        </a>
+
+                        <button
+                          type="button"
+                          onClick={() => handleCopyCaption(asset.id, asset.caption)}
+                          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-[#e3cc98] bg-white px-3 text-xs font-bold text-[#6b1420] transition-colors hover:bg-[#fbf3e2] whitespace-nowrap"
+                        >
+                          {copiedPromoId === asset.id ? (
+                            <>
+                              <Check className="h-3.5 w-3.5 text-[#246047]" />
+                              Tersalin
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3.5 w-3.5" />
+                              Salin Caption
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </div>
+            </div>
+          );
+        })()
       )}
     </section>
   );
