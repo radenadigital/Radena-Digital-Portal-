@@ -121,7 +121,7 @@ function CatalogCardCover({
       </button>
 
       {/* Top-left gold category pill matching reference */}
-      <span className="pointer-events-none absolute left-2.5 top-2.5 rounded-full bg-[#e5bc5b] px-2.5 py-0.5 text-[10px] font-extrabold text-[#2d0a10] shadow-xs">
+      <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-[#e5bc5b] px-2 py-0.5 text-[9.5px] font-extrabold text-[#2d0a10] shadow-xs">
         {item.sectionName}
       </span>
 
@@ -134,13 +134,13 @@ function CatalogCardCover({
         }}
         aria-pressed={isFavorite}
         aria-label={isFavorite ? `Hapus ${item.title} dari favorit` : `Simpan ${item.title} ke favorit`}
-        className={`absolute right-2.5 top-2.5 inline-grid h-7 w-7 place-items-center rounded-full border transition-colors ${
+        className={`absolute right-2 top-2 inline-grid h-6 w-6 place-items-center rounded-full border transition-colors ${
           isFavorite
             ? 'border-[#e5bc5b] bg-[#570d14] text-[#e5bc5b]'
             : 'border-white/20 bg-black/45 text-white hover:bg-[#570d14]'
         }`}
       >
-        <Heart className={`h-3.5 w-3.5 ${isFavorite ? 'fill-current' : ''}`} />
+        <Heart className={`h-3 w-3 ${isFavorite ? 'fill-current' : ''}`} />
       </button>
     </div>
   );
@@ -272,29 +272,29 @@ export function ProductsView({
     Boolean(activeSectionMeta) || Boolean(normalizedQuery) || favoritesOnly;
 
   return (
-    <div className="grid gap-7">
+    <div className="grid gap-5">
       {/* Deep Maroon & Warm Gold Hero Banner */}
       <section
         aria-labelledby="product-hero-title"
-        className="relative overflow-hidden rounded-[20px] border border-[#6e1b22] bg-[#570d14] p-6 text-white shadow-sm sm:p-9 lg:px-11 lg:py-10"
+        className="relative overflow-hidden rounded-[18px] border border-[#6e1b22] bg-[#570d14] px-6 py-5 text-white shadow-sm sm:px-8 sm:py-6"
         style={{
           backgroundImage:
             'radial-gradient(circle at 88% 18%, rgba(214, 132, 46, 0.36) 0%, rgba(114, 22, 29, 0.28) 44%, rgba(68, 8, 14, 0.96) 85%)',
         }}
       >
-        <div className="relative z-10 max-w-3xl">
-          <span className="inline-flex items-center rounded-full border border-[#e5bc5b]/45 bg-[#3a080d]/50 px-3.5 py-1 text-[10.5px] font-bold tracking-[0.14em] text-[#e5bc5b] uppercase">
+        <div className="relative z-10 max-w-4xl">
+          <span className="inline-flex items-center rounded-full border border-[#e5bc5b]/45 bg-[#3a080d]/50 px-3 py-0.5 text-[10px] font-bold tracking-[0.14em] text-[#e5bc5b] uppercase">
             Perangkat Praktik &amp; Katalog Terindeks
           </span>
 
           <h1
             id="product-hero-title"
-            className="font-display-serif mt-3.5 text-3xl font-bold leading-[1.12] tracking-tight text-white sm:text-4xl lg:text-[42px]"
+            className="font-display-serif mt-2.5 text-2xl font-bold leading-[1.12] tracking-tight text-white sm:text-3xl lg:text-[36px]"
           >
             Produk Digital <span className="text-[#e5bc5b]">Terlengkap.</span>
           </h1>
 
-          <p className="mt-3 max-w-xl text-sm leading-relaxed text-[#f2e5d8]/90">
+          <p className="mt-2 max-w-2xl text-xs leading-relaxed text-[#f2e5d8]/90 sm:text-[13px]">
             Jelajahi{' '}
             <span className="font-bold text-white tabular-nums">
               {totalCatalogCount.toLocaleString('id-ID')}
@@ -303,41 +303,41 @@ export function ProductsView({
           </p>
 
           {/* 3-Stat Row + Quick CTAs */}
-          <div className="mt-6 flex flex-wrap items-end justify-between gap-6">
-            <div className="flex flex-wrap items-center gap-7 sm:gap-10">
+          <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-6 sm:gap-9">
               <div>
-                <p className="font-display-serif text-2xl font-bold leading-none text-[#e5bc5b] tabular-nums sm:text-[28px]">
+                <p className="font-display-serif text-xl font-bold leading-none text-[#e5bc5b] tabular-nums sm:text-[24px]">
                   {totalCatalogCount}
                 </p>
-                <p className="mt-1.5 text-[11px] font-medium text-[#f2e5d8]/80">
+                <p className="mt-1 text-[10.5px] font-medium text-[#f2e5d8]/80">
                   Total Koleksi
                 </p>
               </div>
               <div>
-                <p className="font-display-serif text-2xl font-bold leading-none text-[#e5bc5b] tabular-nums sm:text-[28px]">
+                <p className="font-display-serif text-xl font-bold leading-none text-[#e5bc5b] tabular-nums sm:text-[24px]">
                   {dynamicSections.length}
                 </p>
-                <p className="mt-1.5 text-[11px] font-medium text-[#f2e5d8]/80">
+                <p className="mt-1 text-[10.5px] font-medium text-[#f2e5d8]/80">
                   Kategori
                 </p>
               </div>
               <div>
-                <p className="font-display-serif text-2xl font-bold leading-none text-[#e5bc5b] tabular-nums sm:text-[28px]">
+                <p className="font-display-serif text-xl font-bold leading-none text-[#e5bc5b] tabular-nums sm:text-[24px]">
                   {favoriteIds.size}
                 </p>
-                <p className="mt-1.5 text-[11px] font-medium text-[#f2e5d8]/80">
+                <p className="mt-1 text-[10.5px] font-medium text-[#f2e5d8]/80">
                   Favoritmu
                 </p>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() =>
                   catalogRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
                 }
-                className="inline-flex h-10 items-center gap-2 rounded-full bg-[#e5bc5b] px-4 text-xs font-extrabold text-[#2d0a10] shadow-xs transition-colors duration-150 hover:bg-[#d8ab43] whitespace-nowrap shrink-0"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#e5bc5b] px-4 text-xs font-extrabold text-[#2d0a10] shadow-xs transition-colors duration-150 hover:bg-[#d8ab43] whitespace-nowrap shrink-0"
               >
                 Jelajahi kategori
                 <ArrowDown className="h-3.5 w-3.5" />
@@ -346,7 +346,7 @@ export function ProductsView({
                 <button
                   type="button"
                   onClick={onRequireLogin}
-                  className="inline-flex h-10 items-center gap-2 rounded-full border border-[#e5bc5b]/45 bg-white/10 px-4 text-xs font-bold text-white transition-colors duration-150 hover:bg-white/15 whitespace-nowrap shrink-0"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#e5bc5b]/45 bg-white/10 px-4 text-xs font-bold text-white transition-colors duration-150 hover:bg-white/15 whitespace-nowrap shrink-0"
                 >
                   Masuk untuk membuka akses
                 </button>
@@ -357,7 +357,7 @@ export function ProductsView({
       </section>
 
       {/* Main Catalog Workspace */}
-      <section ref={catalogRef} aria-labelledby="product-catalog-title" className="scroll-mt-20 grid gap-5">
+      <section ref={catalogRef} aria-labelledby="product-catalog-title" className="scroll-mt-16 grid gap-3.5">
         {/* Category Header & Toolbar */}
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
@@ -579,7 +579,7 @@ export function ProductsView({
             {/* Items Grid or List */}
             {paginatedCatalogItems.length > 0 ? (
               viewMode === 'grid' ? (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
                   {paginatedCatalogItems.map((item) => {
                     const isCopied = copiedId === item.id;
                     const isFav = favoriteIds.has(item.id);
@@ -591,7 +591,7 @@ export function ProductsView({
                     return (
                       <article
                         key={item.id}
-                        className="group flex flex-col rounded-[16px] border border-[#e6dbc8] bg-white p-2.5 shadow-[0_2px_10px_rgba(45,10,16,0.04)] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#d4be96] hover:shadow-md"
+                        className="group flex flex-col rounded-[14px] border border-[#e6dbc8] bg-white p-2 shadow-[0_2px_8px_rgba(45,10,16,0.04)] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#d4be96] hover:shadow-md"
                       >
                         <CatalogCardCover
                           item={item}
@@ -600,8 +600,8 @@ export function ProductsView({
                           onToggleFavorite={() => toggleFavorite(item.id)}
                         />
 
-                        <div className="flex flex-1 flex-col px-2 pt-3 pb-1.5">
-                          <h4 className="font-display-serif line-clamp-2 text-[16px] font-bold leading-snug text-[#2d0a10]">
+                        <div className="flex flex-1 flex-col px-1.5 pt-2.5 pb-1">
+                          <h4 className="font-display-serif line-clamp-2 text-[14px] font-bold leading-snug text-[#2d0a10]">
                             <button
                               type="button"
                               onClick={() => onInspectCatalogItem(item)}
@@ -611,39 +611,35 @@ export function ProductsView({
                             </button>
                           </h4>
 
-                          <p className="mt-1.5 line-clamp-2 text-[12px] leading-relaxed text-[#6e5357]">
+                          <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-[#6e5357]">
                             {item.description}
                           </p>
 
-                          <p className="mt-2 truncate text-[10.5px] font-semibold text-[#9a7414]">
-                            {item.subName}
-                          </p>
-
-                          <div className="mt-auto flex items-center justify-between gap-2 pt-3.5">
+                          <div className="mt-auto flex items-center justify-between gap-1.5 pt-2.5">
                             <button
                               type="button"
                               onClick={() => onInspectCatalogItem(item)}
-                              className="inline-flex items-center gap-1 text-xs font-extrabold text-[#570d14] hover:underline whitespace-nowrap shrink-0"
+                              className="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-[#570d14] hover:underline whitespace-nowrap shrink-0"
                             >
                               Lihat detail
                               <ArrowRight className="h-3 w-3" />
                             </button>
 
-                            <div className="flex items-center gap-1.5 shrink-0">
+                            <div className="flex items-center gap-1 shrink-0">
                               {itemUnlocked ? (
                                 <>
                                   <button
                                     type="button"
                                     onClick={() => handleCopyItemUrl(item)}
+                                    title={isCopied ? 'Tersalin' : 'Salin Link'}
                                     aria-label={`Salin tautan ${item.title}`}
-                                    className="inline-flex h-8 items-center gap-1 rounded-full border border-[#e6dbc8] bg-[#fbf7ec] px-2.5 text-[11px] font-bold text-[#2d0a10] transition-colors hover:border-[#d4be96] hover:bg-[#f6eedb] whitespace-nowrap shrink-0"
+                                    className="inline-grid h-7 w-7 place-items-center rounded-full border border-[#e6dbc8] bg-[#fbf7ec] text-[#2d0a10] transition-colors hover:border-[#d4be96] hover:bg-[#f6eedb] shrink-0"
                                   >
                                     {isCopied ? (
                                       <Check className="h-3 w-3 text-[#246047]" />
                                     ) : (
                                       <Copy className="h-3 w-3 text-[#6e5357]" />
                                     )}
-                                    {isCopied ? 'Tersalin' : 'Salin Link'}
                                   </button>
                                   <a
                                     href={getSafeHref(item.url)}
@@ -651,7 +647,7 @@ export function ProductsView({
                                     rel="noopener noreferrer"
                                     aria-label={`Buka ${item.title}`}
                                     title={item.isPdf ? 'Buka PDF' : 'Buka tautan'}
-                                    className="inline-flex h-8 items-center gap-1 rounded-full bg-[#570d14] px-3 text-[11px] font-bold text-[#e5bc5b] transition-colors hover:bg-[#42080e] whitespace-nowrap shrink-0"
+                                    className="inline-flex h-7 items-center gap-1 rounded-full bg-[#570d14] px-2.5 text-[10.5px] font-bold text-[#e5bc5b] transition-colors hover:bg-[#42080e] whitespace-nowrap shrink-0"
                                   >
                                     {item.isPdf ? (
                                       <FileText className="h-3 w-3" />
@@ -666,7 +662,7 @@ export function ProductsView({
                                   href={UPGRADE_FULL_ACCESS_URL}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex h-8 items-center gap-1 rounded-full border border-[#e3cc98] bg-[#fbf3dc] px-3 text-[11px] font-bold text-[#570d14] transition-colors hover:bg-[#f6ebc8] whitespace-nowrap shrink-0"
+                                  className="inline-flex h-7 items-center gap-1 rounded-full border border-[#e3cc98] bg-[#fbf3dc] px-2.5 text-[10.5px] font-bold text-[#570d14] transition-colors hover:bg-[#f6ebc8] whitespace-nowrap shrink-0"
                                 >
                                   <Crown className="h-3 w-3 text-[#9a7414]" />
                                   Full Akses
@@ -675,10 +671,10 @@ export function ProductsView({
                                 <button
                                   type="button"
                                   onClick={onRequireLogin}
-                                  className="inline-flex h-8 items-center gap-1 rounded-full border border-[#e3cc98] bg-[#fbf3dc] px-3 text-[11px] font-bold text-[#570d14] transition-colors hover:bg-[#f6ebc8] whitespace-nowrap shrink-0"
+                                  className="inline-flex h-7 items-center gap-1 rounded-full border border-[#e3cc98] bg-[#fbf3dc] px-2.5 text-[10.5px] font-bold text-[#570d14] transition-colors hover:bg-[#f6ebc8] whitespace-nowrap shrink-0"
                                 >
                                   <Lock className="h-3 w-3" />
-                                  Buka akses
+                                  Akses
                                 </button>
                               )}
                             </div>

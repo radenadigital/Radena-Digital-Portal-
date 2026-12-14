@@ -708,7 +708,7 @@ export default function App() {
           {/* Fixed Deep Maroon Sidebar */}
           <aside
             aria-label="Navigasi utama"
-            className={`sidebar-scroll fixed inset-y-0 left-0 z-40 flex w-[264px] flex-col overflow-y-auto border-r border-[#3a070d] bg-[#4e0b12] px-3.5 py-5 text-[#f6eadc] transition-transform duration-200 lg:translate-x-0 ${
+            className={`sidebar-scroll fixed inset-y-0 left-0 z-40 flex w-[248px] flex-col overflow-y-auto border-r border-[#3a070d] bg-[#4e0b12] px-3 py-4 text-[#f6eadc] transition-transform duration-200 lg:translate-x-0 ${
               mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
             }`}
           >
@@ -1066,49 +1066,49 @@ export default function App() {
           </aside>
 
           {/* Main Workspace */}
-          <div className="lg:pl-[264px]">
+          <div className="lg:pl-[248px]">
             {/* Slim Warm-Cream Utility Bar */}
-            <header className="sticky top-0 z-20 flex h-[58px] items-center justify-between gap-4 border-b border-[#e6dbc8] bg-[#fbf7ec]/95 px-4 backdrop-blur-xs sm:px-8">
+            <header className="sticky top-0 z-20 flex h-[50px] items-center justify-between gap-4 border-b border-[#e6dbc8] bg-[#fbf7ec]/95 px-4 backdrop-blur-xs sm:px-6">
               <div className="flex items-center gap-3 min-w-0">
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(true)}
                   aria-label="Buka menu navigasi"
-                  className="inline-grid h-10 w-10 shrink-0 place-items-center rounded-lg text-[#570d14] hover:bg-[#efe6d4] lg:hidden"
+                  className="inline-grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[#570d14] hover:bg-[#efe6d4] lg:hidden"
                 >
                   <Menu className="h-5 w-5" />
                 </button>
-                <span className="truncate text-xs font-bold tracking-wide text-[#570d14] sm:text-sm">
+                <span className="truncate text-xs font-bold tracking-wide text-[#570d14] sm:text-[13px]">
                   {topbarTitle}
                 </span>
               </div>
 
-              <div className="flex items-center gap-2.5 shrink-0">
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => navigateTo('intro')}
-                  className="hidden h-9 items-center gap-1.5 rounded-full border border-[#e6dbc8] bg-white px-3.5 text-xs font-bold text-[#570d14] transition-colors hover:border-[#d4be96] hover:bg-[#fbf3dc] sm:inline-flex whitespace-nowrap shrink-0"
+                  className="hidden h-8 items-center gap-1.5 rounded-full border border-[#e6dbc8] bg-white px-3 text-[11.5px] font-bold text-[#570d14] transition-colors hover:border-[#d4be96] hover:bg-[#fbf3dc] sm:inline-flex whitespace-nowrap shrink-0"
                 >
                   <Home className="h-3.5 w-3.5 text-[#9a7414]" />
                   Beranda
                 </button>
 
                 {member ? (
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
                       onClick={() => navigateTo('account')}
-                      className="flex h-9 items-center gap-2 rounded-full border border-[#e6dbc8] bg-white pl-1 pr-3 text-xs font-extrabold text-[#570d14] transition-colors duration-150 hover:border-[#d4be96] hover:bg-[#fbf3dc] whitespace-nowrap shrink-0"
+                      className="flex h-8 items-center gap-2 rounded-full border border-[#e6dbc8] bg-white pl-1 pr-2.5 text-[11.5px] font-extrabold text-[#570d14] transition-colors duration-150 hover:border-[#d4be96] hover:bg-[#fbf3dc] whitespace-nowrap shrink-0"
                     >
                       {memberProfile.avatarDataUrl || member.avatarDataUrl ? (
                         <img
                           src={memberProfile.avatarDataUrl || member.avatarDataUrl}
                           alt={member.name}
                           referrerPolicy="no-referrer"
-                          className="h-7 w-7 rounded-full object-cover"
+                          className="h-6 w-6 rounded-full object-cover"
                         />
                       ) : (
-                        <span className="grid h-7 w-7 place-items-center rounded-full bg-[#570d14] text-[#e5bc5b] text-[11px] font-extrabold">
+                        <span className="grid h-6 w-6 place-items-center rounded-full bg-[#570d14] text-[#e5bc5b] text-[10px] font-extrabold">
                           {memberInitials || 'MD'}
                         </span>
                       )}
@@ -1121,7 +1121,7 @@ export default function App() {
                       onClick={handleLogout}
                       aria-label="Keluar dari akun"
                       title="Keluar"
-                      className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#e6dbc8] bg-white px-3 text-xs font-bold text-[#6e5357] transition-colors duration-150 hover:border-[#f0c7d0] hover:bg-[#fff0f2] hover:text-[#932e4c] whitespace-nowrap shrink-0"
+                      className="inline-flex h-8 items-center gap-1 rounded-full border border-[#e6dbc8] bg-white px-2.5 text-[11.5px] font-bold text-[#6e5357] transition-colors duration-150 hover:border-[#f0c7d0] hover:bg-[#fff0f2] hover:text-[#932e4c] whitespace-nowrap shrink-0"
                     >
                       <LogOut className="h-3.5 w-3.5" />
                       <span className="hidden sm:inline">Keluar</span>
@@ -1131,7 +1131,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setAuthModalMode('login')}
-                    className="inline-flex h-9 items-center justify-center rounded-full bg-[#570d14] px-4 text-xs font-extrabold text-[#e5bc5b] shadow-xs transition-colors duration-150 hover:bg-[#42080e] whitespace-nowrap shrink-0"
+                    className="inline-flex h-8 items-center justify-center rounded-full bg-[#570d14] px-3.5 text-[11.5px] font-extrabold text-[#e5bc5b] shadow-xs transition-colors duration-150 hover:bg-[#42080e] whitespace-nowrap shrink-0"
                   >
                     Masuk
                   </button>
@@ -1140,7 +1140,7 @@ export default function App() {
             </header>
 
             {/* Main Content */}
-            <main className="mx-auto w-full max-w-[1380px] px-4 py-6 sm:px-8 sm:py-7">
+            <main className="w-full px-4 py-4 sm:px-6 sm:py-5">
               {pendingVerificationEmail && !member && (
                 <div
                   role="status"
