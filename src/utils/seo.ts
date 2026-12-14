@@ -5,7 +5,14 @@ export interface PageSeoInput {
   noIndex?: boolean;
 }
 
+declare global {
+  interface Window {
+    gtag?: (...args: unknown[]) => void;
+  }
+}
+
 const DEFAULT_OG_IMAGE_PATH = '/assets/promo/promo-mesin-digital-banner-16x9.jpg';
+let lastTrackedUrl = '';
 
 function upsertMeta(attrName: 'name' | 'property', attrValue: string, content: string) {
   let el = document.head.querySelector<HTMLMetaElement>(
@@ -39,7 +46,8 @@ export function applyPageSeo({
 
   const origin = window.location.origin;
   const fallbackPath = `${window.location.pathname}${window.location.search}`;
-  const resolvedUrl = `${origin}${canonicalPath ?? fallbackPath}`;
+  const resolvedPath = canonicalPath ?? fallbackPath;
+  const resolvedUrl = `${origin}${resolvedPath}`;
   const ogImageUrl = `${origin}${DEFAULT_OG_IMAGE_PATH}`;
 
   document.title = title;
@@ -63,4 +71,13 @@ export function applyPageSeo({
   upsertMeta('name', 'twitter:image', ogImageUrl);
 
   upsertCanonical(resolvedUrl);
+
+  if (lastTrackedUrl && lastTrackedUrl !== resolvedUrl && typeof window.gtag === 'function') {
+    window.gtag('event', 'page_view', {
+      page_title: title,
+      page_location: resolvedUrl,
+      page_path: resolvedPath,
+    });
+  }
+  lastTrackedUrl = resolvedUrl;
 }
