@@ -38,12 +38,15 @@ import {
 import {
   createFirestoreCatalogItem,
   createFirestoreCourse,
+  createRegisteredUserByAdmin,
   deleteFirestoreCatalogItem,
   deleteFirestoreCourse,
+  deleteRegisteredUserByAdmin,
   emailToMemberKey,
   grantFullAccessMember,
   revokeFullAccessMember,
   updateFirestoreCourse,
+  updateRegisteredUserByAdmin,
   type FullAccessMemberItem,
   type RegisteredUserItem,
 } from '../utils/firebaseContent';
@@ -181,6 +184,25 @@ export function AdminView({
   const [userBusyUid, setUserBusyUid] = useState<string | null>(null);
   const [userListError, setUserListError] = useState('');
   const [usersRefreshing, setUsersRefreshing] = useState(false);
+
+  // Add / Edit / Delete User Form State
+  const [showUserForm, setShowUserForm] = useState(false);
+  const [editingUserUid, setEditingUserUid] = useState<string | null>(null);
+  const [editingUserOrigEmail, setEditingUserOrigEmail] = useState('');
+  const [editingUserWasFull, setEditingUserWasFull] = useState(false);
+  const [editingUserIsAdmin, setEditingUserIsAdmin] = useState(false);
+  const [userFormName, setUserFormName] = useState('');
+  const [userFormEmail, setUserFormEmail] = useState('');
+  const [userFormAccess, setUserFormAccess] = useState<'free' | 'full'>('free');
+  const [userFormProvider, setUserFormProvider] = useState<'google' | 'password'>('password');
+  const [userFormVerified, setUserFormVerified] = useState(true);
+  const [userFormRole, setUserFormRole] = useState('');
+  const [userFormCity, setUserFormCity] = useState('');
+  const [userFormPhone, setUserFormPhone] = useState('');
+  const [userFormBusy, setUserFormBusy] = useState(false);
+  const [userFormError, setUserFormError] = useState('');
+  const [confirmDeleteUid, setConfirmDeleteUid] = useState<string | null>(null);
+  const userFormRef = React.useRef<HTMLFormElement>(null);
 
   async function handleAdminGoogleLogin() {
     setAuthError('');
@@ -566,6 +588,175 @@ export function AdminView({
       onNotify(`Full Akses untuk ${userItem.email} dikembalikan ke Gratis.`);
     } catch {
       setUserListError('Gagal mencabut status Full Akses.');
+    } finally {
+      setUserBusyUid(null);
+    }
+  }
+
+  function openAddUserForm() {
+    setEditingUserUid(null);
+    setEditingUserOrigEmail('');
+    setEditingUserWasFull(false);
+    setEditingUserIsAdmin(false);
+    setUserFormName('');
+    setUserFormEmail('');
+    setUserFormAccess('free');
+    setUserFormProvider('password');
+    setUserFormVerified(true);
+    setUserFormRole('');
+    setUserFormCity('');
+    setUserFormPhone('');
+    setUserFormError('');
+    setConfirmDeleteUid(null);
+    setShowUserForm(true);
+    setTimeout(() => {
+      userFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 30);
+  }
+
+  function openEditUserForm(
+    userItem: RegisteredUserItem & { isAdminRow: boolean; isFull: boolean }
+  ) {
+    setEditingUserUid(userItem.uid);
+    setEditingUserOrigEmail(userItem.email.trim().toLowerCase());
+    setEditingUserWasFull(userItem.isFull);
+    setEditingUserIsAdmin(userItem.isAdminRow);
+    setUserFormName(userItem.name);
+    setUserFormEmail(userItem.email);
+    setUserFormAccess(userItem.isFull ? 'full' : 'free');
+    setUserFormProvider(userItem.authProvider);
+    setUserFormVerified(userItem.emailVerified);
+    setUserFormRole(userItem.role);
+    setUserFormCity(userItem.city);
+    setUserFormPhone(userItem.phone);
+    setUserFormError('');
+    setConfirmDeleteUid(null);
+    setShowUserForm(true);
+    setTimeout(() => {
+      userFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 30);
+  }
+
+  function closeUserForm() {
+    setShowUserForm(false);
+    setEditingUserUid(null);
+    setUserFormError('');
+  }
+
+  async function handleSubmitUserForm(e: React.FormEvent) {
+    e.preventDefault();
+    if (!firebaseUser || !isAdmin) return;
+    setUserFormError('');
+    setUserListError('');
+
+    const cleanEmail = userFormEmail.trim().toLowerCase();
+    const duplicate = registeredUsers.find(
+      (u) =>
+        u.email.trim().toLowerCase() === cleanEmail && u.uid !== editingUserUid
+    );
+    if (duplicate) {
+      setUserFormError(
+        `Email ${cleanEmail} sudah terdaftar atas nama "${duplicate.name}". Silakan edit data yang ada.`
+      );
+      return;
+    }
+
+    setUserFormBusy(true);
+    try {
+      const isEditing = Boolean(editingUserUid);
+      if (editingUserUid) {
+        await updateRegisteredUserByAdmin(editingUserUid, {
+          name: userFormName,
+          email: editingUserIsAdmin ? editingUserOrigEmail : cleanEmail,
+          authProvider: userFormProvider,
+          emailVerified: editingUserIsAdmin ? true : userFormVerified,
+          role: userFormRole,
+          city: userFormCity,
+          phone: userFormPhone,
+        });
+      } else {
+        await createRegisteredUserByAdmin({
+          name: userFormName,
+          email: cleanEmail,
+          authProvider: userFormProvider,
+          emailVerified: userFormVerified,
+          role: userFormRole,
+          city: userFormCity,
+          phone: userFormPhone,
+        });
+      }
+
+      if (!editingUserIsAdmin) {
+        if (
+          isEditing &&
+          editingUserWasFull &&
+          editingUserOrigEmail &&
+          editingUserOrigEmail !== cleanEmail
+        ) {
+          const oldKey = await emailToMemberKey(editingUserOrigEmail);
+          await revokeFullAccessMember(oldKey);
+        }
+
+        if (userFormAccess === 'full') {
+          await grantFullAccessMember(
+            firebaseUser.uid,
+            cleanEmail,
+            isEditing
+              ? 'Diperbarui dari Data Pengguna Admin'
+              : 'Ditambahkan dari Data Pengguna Admin'
+          );
+        } else if (isEditing && editingUserWasFull) {
+          const targetKey = await emailToMemberKey(cleanEmail);
+          await revokeFullAccessMember(targetKey);
+        }
+      }
+
+      await Promise.all([
+        onRefreshRegisteredUsers(),
+        onRefreshFullAccessMembers(),
+      ]);
+      closeUserForm();
+      onNotify(
+        isEditing
+          ? `Data pengguna "${userFormName.trim()}" berhasil diperbarui.`
+          : `Pengguna baru "${userFormName.trim()}" berhasil ditambahkan.`
+      );
+    } catch (err) {
+      setUserFormError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal menyimpan data pengguna.'
+      );
+    } finally {
+      setUserFormBusy(false);
+    }
+  }
+
+  async function handleConfirmDeleteUser(
+    userItem: RegisteredUserItem & { isFull: boolean }
+  ) {
+    if (!firebaseUser || !isAdmin) return;
+    setUserListError('');
+    setUserBusyUid(userItem.uid);
+    try {
+      await deleteRegisteredUserByAdmin(userItem.uid);
+      if (userItem.isFull && userItem.email) {
+        const key = await emailToMemberKey(userItem.email);
+        await revokeFullAccessMember(key);
+      }
+      if (editingUserUid === userItem.uid) {
+        closeUserForm();
+      }
+      setConfirmDeleteUid(null);
+      await Promise.all([
+        onRefreshRegisteredUsers(),
+        onRefreshFullAccessMembers(),
+      ]);
+      onNotify(`Data pengguna "${userItem.name}" dihapus.`);
+    } catch (err) {
+      setUserListError(
+        err instanceof Error ? err.message : 'Gagal menghapus data pengguna.'
+      );
     } finally {
       setUserBusyUid(null);
     }
@@ -1502,6 +1693,176 @@ export function AdminView({
                 </div>
               </div>
 
+              {/* Add / Edit User Form */}
+              {showUserForm && (
+                <form
+                  ref={userFormRef}
+                  onSubmit={handleSubmitUserForm}
+                  className="scroll-mt-24 grid gap-4 rounded-2xl border border-[#d6be90] bg-white p-5 sm:p-6"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h3 className="text-base font-extrabold text-[#2d0a10]">
+                        {editingUserUid ? 'Edit Data Pengguna' : 'Tambah Pengguna Baru'}
+                      </h3>
+                      <p className="mt-0.5 text-xs text-[#6e5357]">
+                        {editingUserUid
+                          ? 'Perbarui nama, email, profil, metode masuk, atau status paket pengguna.'
+                          : 'Tambahkan data pengguna baru ke direktori Admin sekaligus tentukan paket Gratis atau Full Akses.'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={closeUserForm}
+                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#eae0d0] bg-[#fbf8f3] px-3 text-xs font-bold text-[#6e5357] hover:text-[#6b1420] whitespace-nowrap"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      Tutup
+                    </button>
+                  </div>
+
+                  <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+                    <label className="grid gap-1.5 text-xs font-semibold text-[#2d0a10]">
+                      Nama lengkap
+                      <input
+                        type="text"
+                        required
+                        minLength={2}
+                        maxLength={80}
+                        value={userFormName}
+                        onChange={(e) => setUserFormName(e.target.value)}
+                        placeholder="Contoh: Budi Santoso"
+                        className="h-10 rounded-lg border border-[#dfd2bd] px-3 text-sm focus:border-[#6b1420] focus:outline-none"
+                      />
+                    </label>
+
+                    <label className="grid gap-1.5 text-xs font-semibold text-[#2d0a10]">
+                      Alamat email
+                      <input
+                        type="email"
+                        required
+                        maxLength={120}
+                        disabled={editingUserIsAdmin}
+                        value={userFormEmail}
+                        onChange={(e) => setUserFormEmail(e.target.value)}
+                        placeholder="nama@email.com"
+                        className="h-10 rounded-lg border border-[#dfd2bd] px-3 text-sm focus:border-[#6b1420] focus:outline-none disabled:bg-[#fbf8f3] disabled:text-[#6e5357]"
+                      />
+                    </label>
+
+                    <label className="grid gap-1.5 text-xs font-semibold text-[#2d0a10]">
+                      Paket akses
+                      <select
+                        disabled={editingUserIsAdmin}
+                        value={editingUserIsAdmin ? 'full' : userFormAccess}
+                        onChange={(e) =>
+                          setUserFormAccess(e.target.value === 'full' ? 'full' : 'free')
+                        }
+                        className="h-10 rounded-lg border border-[#dfd2bd] bg-white px-3 text-sm focus:border-[#6b1420] focus:outline-none disabled:bg-[#fbf8f3] disabled:text-[#6e5357]"
+                      >
+                        <option value="free">Gratis</option>
+                        <option value="full">Full Akses</option>
+                      </select>
+                    </label>
+
+                    <label className="grid gap-1.5 text-xs font-semibold text-[#2d0a10]">
+                      Metode login
+                      <select
+                        value={userFormProvider}
+                        onChange={(e) =>
+                          setUserFormProvider(
+                            e.target.value === 'google' ? 'google' : 'password'
+                          )
+                        }
+                        className="h-10 rounded-lg border border-[#dfd2bd] bg-white px-3 text-sm focus:border-[#6b1420] focus:outline-none"
+                      >
+                        <option value="password">Email &amp; Password</option>
+                        <option value="google">Google</option>
+                      </select>
+                    </label>
+
+                    <label className="grid gap-1.5 text-xs font-semibold text-[#2d0a10]">
+                      Status verifikasi email
+                      <select
+                        disabled={editingUserIsAdmin}
+                        value={userFormVerified ? 'verified' : 'pending'}
+                        onChange={(e) =>
+                          setUserFormVerified(e.target.value === 'verified')
+                        }
+                        className="h-10 rounded-lg border border-[#dfd2bd] bg-white px-3 text-sm focus:border-[#6b1420] focus:outline-none disabled:bg-[#fbf8f3] disabled:text-[#6e5357]"
+                      >
+                        <option value="verified">Aktif (Terverifikasi)</option>
+                        <option value="pending">Belum Aktivasi</option>
+                      </select>
+                    </label>
+
+                    <label className="grid gap-1.5 text-xs font-semibold text-[#2d0a10]">
+                      No. HP / WhatsApp (opsional)
+                      <input
+                        type="text"
+                        maxLength={20}
+                        value={userFormPhone}
+                        onChange={(e) => setUserFormPhone(e.target.value)}
+                        placeholder="08123456789"
+                        className="h-10 rounded-lg border border-[#dfd2bd] px-3 text-sm focus:border-[#6b1420] focus:outline-none"
+                      />
+                    </label>
+
+                    <label className="grid gap-1.5 text-xs font-semibold text-[#2d0a10]">
+                      Peran / Profesi (opsional)
+                      <input
+                        type="text"
+                        maxLength={60}
+                        value={userFormRole}
+                        onChange={(e) => setUserFormRole(e.target.value)}
+                        placeholder="Contoh: Kreator Konten / UMKM"
+                        className="h-10 rounded-lg border border-[#dfd2bd] px-3 text-sm focus:border-[#6b1420] focus:outline-none"
+                      />
+                    </label>
+
+                    <label className="grid gap-1.5 text-xs font-semibold text-[#2d0a10] sm:col-span-2">
+                      Kota / Domisili (opsional)
+                      <input
+                        type="text"
+                        maxLength={60}
+                        value={userFormCity}
+                        onChange={(e) => setUserFormCity(e.target.value)}
+                        placeholder="Contoh: Bandung"
+                        className="h-10 rounded-lg border border-[#dfd2bd] px-3 text-sm focus:border-[#6b1420] focus:outline-none"
+                      />
+                    </label>
+                  </div>
+
+                  {userFormError && (
+                    <p role="alert" className="rounded-lg bg-[#fff0f2] px-3 py-2 text-xs font-medium text-[#932e4c]">
+                      {userFormError}
+                    </p>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="submit"
+                      disabled={userFormBusy}
+                      className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#6b1420] px-4 text-xs font-bold text-white shadow-xs hover:bg-[#510d16] disabled:opacity-60 whitespace-nowrap"
+                    >
+                      <UserPlus className="h-4 w-4 text-[#e3bc55]" />
+                      {userFormBusy
+                        ? 'Menyimpan...'
+                        : editingUserUid
+                          ? 'Simpan Perubahan'
+                          : 'Tambah Pengguna'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={closeUserForm}
+                      className="inline-flex h-10 items-center rounded-lg border border-[#eae0d0] bg-white px-4 text-xs font-bold text-[#6e5357] hover:bg-[#fbf8f3] whitespace-nowrap"
+                    >
+                      Batal
+                    </button>
+                  </div>
+                </form>
+              )}
+
               {/* Filter + Search Bar */}
               <div className="grid gap-4 rounded-2xl border border-[#eae0d0] bg-white p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1510,19 +1871,30 @@ export function AdminView({
                       Daftar Pengguna Terverifikasi
                     </h2>
                     <p className="mt-0.5 text-xs text-[#6e5357]">
-                      Semua akun yang sudah melewati aktivasi email atau login Google otomatis tercatat di sini.
+                      Semua akun yang sudah melewati aktivasi email, login Google, atau ditambahkan admin tercatat di sini.
                     </p>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={handleRefreshUsersList}
-                    disabled={usersRefreshing}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#eae0d0] bg-[#fbf8f3] px-3 text-xs font-bold text-[#6b1420] hover:bg-[#f6ebc8] disabled:opacity-60 whitespace-nowrap"
-                  >
-                    <RefreshCw className={`h-3.5 w-3.5 ${usersRefreshing ? 'animate-spin' : ''}`} />
-                    {usersRefreshing ? 'Memuat...' : 'Muat ulang'}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={openAddUserForm}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#6b1420] px-3.5 text-xs font-bold text-white shadow-xs hover:bg-[#510d16] whitespace-nowrap"
+                    >
+                      <UserPlus className="h-3.5 w-3.5 text-[#e3bc55]" />
+                      Tambah Pengguna
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleRefreshUsersList}
+                      disabled={usersRefreshing}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#eae0d0] bg-[#fbf8f3] px-3 text-xs font-bold text-[#6b1420] hover:bg-[#f6ebc8] disabled:opacity-60 whitespace-nowrap"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${usersRefreshing ? 'animate-spin' : ''}`} />
+                      {usersRefreshing ? 'Memuat...' : 'Muat ulang'}
+                    </button>
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#eae0d0] pt-4">
@@ -1584,11 +1956,16 @@ export function AdminView({
                           })
                         : 'Baru';
                       const isRowBusy = userBusyUid === u.uid;
+                      const isConfirmingDelete = confirmDeleteUid === u.uid;
 
                       return (
                         <div
                           key={u.uid}
-                          className="flex flex-col justify-between gap-3 rounded-xl border border-[#eae0d0] bg-[#fbf8f3] p-4 sm:flex-row sm:items-center"
+                          className={`flex flex-col justify-between gap-3 rounded-xl border p-4 sm:flex-row sm:items-center ${
+                            editingUserUid === u.uid
+                              ? 'border-[#6b1420] bg-[#f8ecee]'
+                              : 'border-[#eae0d0] bg-[#fbf8f3]'
+                          }`}
                         >
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -1596,9 +1973,13 @@ export function AdminView({
                                 {u.name}
                               </span>
                               <span aria-hidden="true" className="text-[#8c7275]">·</span>
-                              <span className="inline-flex items-center gap-1 font-semibold text-[#246047]">
+                              <span
+                                className={`inline-flex items-center gap-1 font-semibold ${
+                                  u.emailVerified ? 'text-[#246047]' : 'text-[#9a7414]'
+                                }`}
+                              >
                                 <CheckCircle2 className="h-3.5 w-3.5" />
-                                Aktif ({u.authProvider === 'google' ? 'Google' : 'Email'})
+                                {u.emailVerified ? 'Aktif' : 'Belum Aktivasi'} ({u.authProvider === 'google' ? 'Google' : 'Email'})
                               </span>
                               <span aria-hidden="true" className="text-[#8c7275]">·</span>
                               {u.isAdminRow ? (
@@ -1621,12 +2002,13 @@ export function AdminView({
                               Daftar {joinedStr} · {u.completedLessonsCount} materi selesai
                               {u.role ? ` · ${u.role}` : ''}
                               {u.city ? ` · ${u.city}` : ''}
+                              {u.phone ? ` · ${u.phone}` : ''}
                             </p>
                           </div>
 
-                          {!u.isAdminRow && (
-                            <div className="flex items-center gap-2 shrink-0">
-                              {u.isFull ? (
+                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                            {!u.isAdminRow &&
+                              (u.isFull ? (
                                 <button
                                   type="button"
                                   disabled={isRowBusy}
@@ -1640,14 +2022,57 @@ export function AdminView({
                                   type="button"
                                   disabled={isRowBusy}
                                   onClick={() => handleQuickGrantUser(u)}
-                                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#6b1420] px-3.5 text-xs font-bold text-white shadow-xs hover:bg-[#510d16] disabled:opacity-60 whitespace-nowrap"
+                                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#6b1420] px-3 text-xs font-bold text-white shadow-xs hover:bg-[#510d16] disabled:opacity-60 whitespace-nowrap"
                                 >
                                   <Crown className="h-3.5 w-3.5 text-[#e3bc55]" />
                                   {isRowBusy ? 'Memproses...' : 'Aktifkan Full Akses'}
                                 </button>
-                              )}
-                            </div>
-                          )}
+                              ))}
+
+                            <button
+                              type="button"
+                              disabled={isRowBusy}
+                              onClick={() => openEditUserForm(u)}
+                              aria-label={`Edit ${u.name}`}
+                              className="inline-flex h-9 items-center gap-1 rounded-lg border border-[#e3cc98] bg-[#fbf3e2] px-2.5 text-xs font-bold text-[#6b1420] hover:bg-[#f6ebc8] disabled:opacity-60 whitespace-nowrap"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                              Edit
+                            </button>
+
+                            {!u.isAdminRow &&
+                              (isConfirmingDelete ? (
+                                <div className="flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    disabled={isRowBusy}
+                                    onClick={() => handleConfirmDeleteUser(u)}
+                                    className="inline-flex h-9 items-center rounded-lg bg-[#932e4c] px-2.5 text-xs font-bold text-white hover:bg-[#771e38] disabled:opacity-60 whitespace-nowrap"
+                                  >
+                                    {isRowBusy ? '...' : 'Yakin hapus'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isRowBusy}
+                                    onClick={() => setConfirmDeleteUid(null)}
+                                    className="inline-flex h-9 items-center rounded-lg border border-[#eae0d0] bg-white px-2.5 text-xs font-bold text-[#6e5357] hover:bg-[#fbf8f3] whitespace-nowrap"
+                                  >
+                                    Batal
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={isRowBusy}
+                                  onClick={() => setConfirmDeleteUid(u.uid)}
+                                  aria-label={`Hapus ${u.name}`}
+                                  title="Hapus pengguna"
+                                  className="inline-grid h-9 w-9 place-items-center rounded-lg border border-[#eae0d0] bg-white text-[#932e4c] hover:bg-[#fff0f2] disabled:opacity-60"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              ))}
+                          </div>
                         </div>
                       );
                     })}

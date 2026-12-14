@@ -10,6 +10,7 @@ import {
   ArrowRight,
   BookOpen,
   ChevronDown,
+  Coffee,
   Compass,
   Crown,
   ExternalLink,
@@ -30,6 +31,7 @@ import { AuthModal, type AuthMode, type MemberUser } from './components/AuthModa
 import { CatalogItemModal } from './components/CatalogItemModal';
 import { CoursesView, lessonKey } from './components/CoursesView';
 import { ProductsView, type SelectedProductSection } from './components/ProductsView';
+import { TraktirKopiModal } from './components/TraktirKopiModal';
 import {
   AccountView,
   DisclaimerView,
@@ -218,6 +220,7 @@ export default function App() {
 
   const [authModalMode, setAuthModalMode] = useState<AuthMode | null>(null);
   const [inspectItem, setInspectItem] = useState<CatalogResourceItem | null>(null);
+  const [traktirOpen, setTraktirOpen] = useState(false);
   const [notice, setNotice] = useState<string>('');
 
   const [productQuery, setProductQuery] = useState('');
@@ -476,6 +479,7 @@ export default function App() {
         event.key !== '/' ||
         authModalMode ||
         inspectItem ||
+        traktirOpen ||
         event.metaKey ||
         event.ctrlKey ||
         event.altKey
@@ -489,7 +493,7 @@ export default function App() {
     }
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [authModalMode, inspectItem]);
+  }, [authModalMode, inspectItem, traktirOpen]);
 
   function handleAuthSuccess(loggedInMember: MemberUser, message?: string) {
     const existingProfile = loadMemberProfile(loggedInMember.id);
@@ -884,6 +888,17 @@ export default function App() {
                   </button>
                 );
               })}
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setTraktirOpen(true);
+                }}
+                className="flex min-h-[40px] w-full items-center gap-2.5 rounded-[9px] px-3 text-left text-[13px] font-semibold text-[#6e5357] transition-colors duration-150 hover:bg-[#fbf3e2] hover:text-[#6b1420] whitespace-nowrap"
+              >
+                <Coffee className="h-[17px] w-[17px] shrink-0 text-[#9a7414]" />
+                <span className="truncate">Traktir Kopi</span>
+              </button>
               {member && (
                 <button
                   type="button"
@@ -1224,6 +1239,11 @@ export default function App() {
         hasFullAccess={hasFullAccess}
         onClose={() => setInspectItem(null)}
         onRequireLogin={() => setAuthModalMode('login')}
+      />
+
+      <TraktirKopiModal
+        open={traktirOpen}
+        onClose={() => setTraktirOpen(false)}
       />
     </div>
   );

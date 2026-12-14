@@ -508,8 +508,127 @@ export interface RegisteredUserItem {
   authProvider: 'google' | 'password';
   role: string;
   city: string;
+  phone: string;
   completedLessonsCount: number;
   createdAtMs: number;
+}
+
+export interface RegisteredUserAdminInput {
+  name: string;
+  email: string;
+  authProvider: 'google' | 'password';
+  emailVerified: boolean;
+  role?: string;
+  city?: string;
+  phone?: string;
+}
+
+function validateRegisteredUserAdminInput(input: RegisteredUserAdminInput): {
+  name: string;
+  email: string;
+  authProvider: 'google' | 'password';
+  emailVerified: boolean;
+  role: string;
+  city: string;
+  phone: string;
+} {
+  const name = input.name.trim();
+  const email = input.email.trim().toLowerCase();
+  const role = (input.role ?? '').trim().slice(0, 60);
+  const city = (input.city ?? '').trim().slice(0, 60);
+  const phone = (input.phone ?? '').trim().slice(0, 20);
+  const authProvider: 'google' | 'password' =
+    input.authProvider === 'google' ? 'google' : 'password';
+  const emailVerified = Boolean(input.emailVerified);
+
+  if (name.length < 2 || name.length > 80) {
+    throw new Error('Nama pengguna harus 2–80 karakter.');
+  }
+  if (
+    email.length < 3 ||
+    email.length > 120 ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+  ) {
+    throw new Error('Masukkan alamat email pengguna yang valid.');
+  }
+
+  return { name, email, authProvider, emailVerified, role, city, phone };
+}
+
+export async function createRegisteredUserByAdmin(
+  input: RegisteredUserAdminInput
+): Promise<RegisteredUserItem> {
+  const clean = validateRegisteredUserAdminInput(input);
+  const uid = `usr-${slugifyId(clean.name)}`;
+  const path = `users/${uid}`;
+  try {
+    await setDoc(doc(db, 'users', uid), {
+      uid,
+      name: clean.name,
+      email: clean.email,
+      emailVerified: clean.emailVerified,
+      authProvider: clean.authProvider,
+      role: clean.role,
+      city: clean.city,
+      phone: clean.phone,
+      completedLessons: [],
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return {
+      uid,
+      name: clean.name,
+      email: clean.email,
+      emailVerified: clean.emailVerified,
+      authProvider: clean.authProvider,
+      role: clean.role,
+      city: clean.city,
+      phone: clean.phone,
+      completedLessonsCount: 0,
+      createdAtMs: Date.now(),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateRegisteredUserByAdmin(
+  uid: string,
+  input: RegisteredUserAdminInput
+): Promise<void> {
+  const cleanUid = uid.trim();
+  if (!cleanUid) {
+    throw new Error('ID pengguna tidak valid.');
+  }
+  const clean = validateRegisteredUserAdminInput(input);
+  const path = `users/${cleanUid}`;
+  try {
+    await updateDoc(doc(db, 'users', cleanUid), {
+      name: clean.name,
+      email: clean.email,
+      emailVerified: clean.emailVerified,
+      authProvider: clean.authProvider,
+      role: clean.role,
+      city: clean.city,
+      phone: clean.phone,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteRegisteredUserByAdmin(uid: string): Promise<void> {
+  const cleanUid = uid.trim();
+  if (!cleanUid) {
+    throw new Error('ID pengguna tidak valid.');
+  }
+  const path = `users/${cleanUid}`;
+  try {
+    await deleteDoc(doc(db, 'users', cleanUid));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
 }
 
 export async function fetchRegisteredUsers(): Promise<RegisteredUserItem[]> {
@@ -531,6 +650,7 @@ export async function fetchRegisteredUsers(): Promise<RegisteredUserItem[]> {
         authProvider: data.authProvider === 'password' ? 'password' : 'google',
         role: typeof data.role === 'string' ? data.role : '',
         city: typeof data.city === 'string' ? data.city : '',
+        phone: typeof data.phone === 'string' ? data.phone : '',
         completedLessonsCount: lessons.length,
         createdAtMs: typeof ts?.toMillis === 'function' ? ts.toMillis() : 0,
       };

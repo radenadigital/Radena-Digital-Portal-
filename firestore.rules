@@ -174,10 +174,8 @@ service cloud.firestore {
         'updatedAt'
       ])
       && isValidId(data.uid)
-      && data.uid == request.auth.uid
       && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
-      && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
-      && data.email == request.auth.token.email.lower()
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 120 && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
       && (!('emailVerified' in data) || (data.emailVerified is bool))
       && (!('authProvider' in data) || (data.authProvider in ['google', 'password']))
       && (!('nickname' in data) || (data.nickname is string && data.nickname.size() <= 30))
@@ -286,15 +284,17 @@ service cloud.firestore {
     match /users/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin();
-      allow create: if isVerifiedUser()
-        && isOwner(userId)
+      allow create: if isSignedIn()
         && isValidId(userId)
         && isValidUserAccount(incoming())
         && incoming().uid == userId
         && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser()
-        && isOwner(userId)
+        && incoming().updatedAt == request.time
+        && (
+          (isVerifiedUser() && isOwner(userId) && incoming().email == request.auth.token.email.lower()) ||
+          isAdmin()
+        );
+      allow update: if isSignedIn()
         && isValidId(userId)
         && isValidUserAccount(incoming())
         && incoming().uid == existing().uid
@@ -318,7 +318,11 @@ service cloud.firestore {
           'bio',
           'completedLessons',
           'updatedAt'
-        ]);
+        ])
+        && (
+          (isVerifiedUser() && isOwner(userId) && incoming().email == request.auth.token.email.lower()) ||
+          isAdmin()
+        );
       allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
     }
 
