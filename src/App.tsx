@@ -30,6 +30,7 @@ import { AdminView } from './components/AdminView';
 import { AuthModal, type AuthMode, type MemberUser } from './components/AuthModal';
 import { CatalogItemModal } from './components/CatalogItemModal';
 import { CoursesView, lessonKey } from './components/CoursesView';
+import { FloatingWhatsAppContact } from './components/FloatingWhatsAppContact';
 import { IntroView } from './components/IntroView';
 import { ProductsView, type SelectedProductSection } from './components/ProductsView';
 import { TraktirKopiModal } from './components/TraktirKopiModal';
@@ -1140,7 +1141,7 @@ export default function App() {
             </header>
 
             {/* Main Content */}
-            <main className="w-full px-4 py-4 sm:px-6 sm:py-5">
+            <main className="w-full px-4 pt-4 pb-24 sm:px-6 sm:pt-5 sm:pb-24">
               {pendingVerificationEmail && !member && (
                 <div
                   role="status"
@@ -1322,6 +1323,10 @@ export default function App() {
       <TraktirKopiModal
         open={traktirOpen}
         onClose={() => setTraktirOpen(false)}
+      />
+
+      <FloatingWhatsAppContact
+        hidden={Boolean(authModalMode || inspectItem || traktirOpen)}
       />
     </div>
   );

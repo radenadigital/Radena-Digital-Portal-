@@ -2,6 +2,7 @@ import type { MemberUser } from '../components/AuthModal';
 import type { CourseItem } from '../data/catalog';
 
 export const UPGRADE_FULL_ACCESS_URL = 'https://lynk.id/radenadigital/5027j74wv0qd';
+export const WHATSAPP_CONTACT_NUMBER = '6285811391953';
 
 export const FREE_PRODUCT_SECTION_IDS = new Set(['portofolio', 'referensi', 'ai']);
 

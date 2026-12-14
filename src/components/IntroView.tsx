@@ -144,7 +144,7 @@ export function IntroView({
       </header>
 
       {/* Main Hero Opening */}
-      <main className="mx-auto w-full max-w-[1280px] px-5 pt-6 pb-16 sm:px-8 sm:pt-12 lg:pt-14">
+      <main className="mx-auto w-full max-w-[1280px] px-5 pt-6 pb-24 sm:px-8 sm:pt-12 lg:pt-14">
         <section className="grid items-center gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12">
           {/* Left Copy Column */}
           <div>
