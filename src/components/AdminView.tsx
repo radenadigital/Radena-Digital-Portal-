@@ -112,6 +112,12 @@ export function AdminView({
   const [unauthorizedHost, setUnauthorizedHost] = useState('');
   const [copiedHost, setCopiedHost] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
+  const [showForgotAdminEmail, setShowForgotAdminEmail] = useState(false);
+  const [adminHintQuery, setAdminHintQuery] = useState('');
+  const [adminHintFeedback, setAdminHintFeedback] = useState<{
+    matched: boolean;
+    message: string;
+  } | null>(null);
 
   const [adminTab, setAdminTab] = useState<'course' | 'ecourse' | 'users' | 'members' | 'promo'>('course');
   const [copiedPromoId, setCopiedPromoId] = useState<string | null>(null);
@@ -800,7 +806,7 @@ export function AdminView({
             Masuk sebagai Admin
           </h2>
           <p className="mt-1.5 text-xs leading-relaxed text-[#6e5357]">
-            Masuk menggunakan akun Google Admin terdaftar (<span className="font-semibold text-[#2d0a10]">{ADMIN_BOOTSTRAP_EMAIL}</span>) untuk mengelola kursus dan katalog di cloud.
+            Masuk menggunakan akun Google Admin yang berwenang untuk mengelola kursus, katalog produk, dan data pengguna di cloud.
           </p>
 
           {firebaseUser && !isAdmin && (
@@ -808,12 +814,12 @@ export function AdminView({
               role="alert"
               className="mt-4 grid gap-1.5 rounded-xl border border-[#f0c7d0] bg-[#fff0f2] p-3.5 text-left text-xs text-[#932e4c]"
             >
-              <p className="font-bold">Akun Google ini belum terdaftar sebagai Admin.</p>
+              <p className="font-bold">Akun Google ini belum memiliki izin Admin.</p>
               <p className="break-all text-[11px]">
-                Email: {firebaseUser.email || 'Tidak tersedia'}
+                Akun saat ini: {firebaseUser.email || 'Tidak tersedia'}
               </p>
               <p className="text-[11px]">
-                Silakan keluar dan masuk menggunakan akun Google admin utama ({ADMIN_BOOTSTRAP_EMAIL}).
+                Silakan keluar dan masuk kembali menggunakan akun Google Admin utama yang terdaftar.
               </p>
             </div>
           )}
@@ -890,7 +896,105 @@ export function AdminView({
                 {authBusy ? 'Menghubungkan Google...' : 'Masuk Admin dengan Google'}
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => {
+                setShowForgotAdminEmail((prev) => !prev);
+                setAdminHintFeedback(null);
+              }}
+              className="mx-auto mt-1 text-xs font-bold text-[#6b1420] hover:underline"
+            >
+              {showForgotAdminEmail ? 'Tutup bantuan Lupa Nama Email' : 'Lupa Nama Email?'}
+            </button>
           </div>
+
+          {showForgotAdminEmail && (
+            <div className="mt-4 grid gap-3 rounded-xl border border-[#e3cc98] bg-[#fbf7ec] p-4 text-left text-xs text-[#4d2c31]">
+              <div>
+                <p className="font-extrabold text-[#2d0a10]">Lupa Nama Email Admin?</p>
+                <p className="mt-1 text-[11px] leading-relaxed text-[#6e5357]">
+                  Demi keamanan, alamat email Admin tidak ditampilkan secara terbuka. Jika kamu mengingat sebagian huruf awal atau nama depan emailnya, cek kecocokannya di bawah:
+                </p>
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const clean = adminHintQuery.trim().toLowerCase();
+                  if (clean.length < 3) {
+                    setAdminHintFeedback({
+                      matched: false,
+                      message: 'Masukkan minimal 3 huruf awal email atau kata kunci yang kamu ingat.',
+                    });
+                    return;
+                  }
+                  const [localPart, domainPart = 'gmail.com'] = ADMIN_BOOTSTRAP_EMAIL.split('@');
+                  if (localPart.startsWith(clean) || ADMIN_BOOTSTRAP_EMAIL === clean) {
+                    const maskedLocal = `${localPart.slice(0, 3)}***${localPart.slice(-2)}`;
+                    const maskedDomain = `${domainPart.slice(0, 2)}***.com`;
+                    setAdminHintFeedback({
+                      matched: true,
+                      message: `Cocok! Petunjuk email terdaftar: ${maskedLocal}@${maskedDomain}. Gunakan akun Google tersebut saat masuk.`,
+                    });
+                  } else {
+                    setAdminHintFeedback({
+                      matched: false,
+                      message: 'Kata kunci tidak cocok dengan akun Admin utama. Coba pilih akun lewat tombol Masuk Google atau cek Firebase Console.',
+                    });
+                  }
+                }}
+                className="flex gap-2"
+              >
+                <input
+                  type="text"
+                  value={adminHintQuery}
+                  onChange={(e) => setAdminHintQuery(e.target.value)}
+                  placeholder="Ketik 3+ huruf awal email..."
+                  aria-label="Cek petunjuk nama email admin"
+                  className="h-9 min-w-0 flex-1 rounded-lg border border-[#dfd2bd] bg-white px-3 text-xs text-[#2d0a10] placeholder:text-[#8c7275] focus:border-[#6b1420] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="inline-flex h-9 items-center rounded-lg bg-[#570d14] px-3 text-[11px] font-bold text-[#e5bc5b] hover:bg-[#42080e] whitespace-nowrap shrink-0"
+                >
+                  Cek Petunjuk
+                </button>
+              </form>
+
+              {adminHintFeedback && (
+                <p
+                  role="status"
+                  className={`rounded-lg px-3 py-2 text-[11px] font-semibold ${
+                    adminHintFeedback.matched
+                      ? 'border border-[#c7e2cf] bg-[#eaf6ee] text-[#246047]'
+                      : 'border border-[#f0c7d0] bg-[#fff0f2] text-[#932e4c]'
+                  }`}
+                >
+                  {adminHintFeedback.message}
+                </p>
+              )}
+
+              <div className="grid gap-1 border-t border-[#e3cc98]/70 pt-2.5 text-[11px] leading-relaxed text-[#6e5357]">
+                <p>
+                  • Atau cari kata kunci <strong className="text-[#2d0a10]">Mesin Digital</strong> / <strong className="text-[#2d0a10]">firebase</strong> di kotak masuk Gmail kamu.
+                </p>
+                <p>
+                  • Pemilik project juga bisa mengecek daftar akun langsung di{' '}
+                  <a
+                    href={`https://console.firebase.google.com/project/${FIREBASE_PROJECT_ID}/authentication/users`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-0.5 font-bold text-[#6b1420] hover:underline"
+                  >
+                    Firebase Authentication Users
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                  .
+                </p>
+              </div>
+            </div>
+          )}
         </div>
       </section>
     );

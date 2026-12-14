@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { FIREBASE_PROJECT_ID, auth, googleProvider } from '../firebase';
 
-export type AuthMode = 'login' | 'signup' | 'forgot' | 'verify';
+export type AuthMode = 'login' | 'signup' | 'forgot' | 'forgot-email' | 'verify';
 
 export interface MemberUser {
   id: string;
@@ -52,6 +52,11 @@ const COPY: Record<AuthMode, { title: string; subtitle: string; submit: string }
     title: 'Lupa kata sandi?',
     subtitle: 'Masukkan email terdaftar untuk menerima tautan pengaturan ulang kata sandi.',
     submit: 'Kirim tautan pemulihan',
+  },
+  'forgot-email': {
+    title: 'Lupa Nama Email?',
+    subtitle: 'Temukan kembali email yang kamu gunakan untuk mendaftar atau masuk ke Mesin Digital.',
+    submit: 'Lanjutkan dengan Google',
   },
   verify: {
     title: 'Aktivasi Email Diperlukan',
@@ -441,6 +446,50 @@ export function AuthModal({
             </button>
           </div>
         </div>
+      ) : mode === 'forgot-email' ? (
+        <div className="mt-5 grid gap-3.5">
+          <div className="grid gap-2.5 rounded-xl border border-[#e3cc98] bg-[#fbf7ec] p-4 text-xs leading-relaxed text-[#4d2c31]">
+            <p className="font-extrabold text-[#2d0a10]">Cara menemukan email akunmu:</p>
+            <p>
+              <strong>1. Cek Kotak Masuk Gmail / Email:</strong> Ketik kata kunci{' '}
+              <span className="font-semibold text-[#6b1420]">Mesin Digital</span> atau{' '}
+              <span className="font-semibold text-[#6b1420]">noreply</span> di pencarian email untuk melihat email aktivasi yang pernah dikirim.
+            </p>
+            <p>
+              <strong>2. Pilih Akun Google Langsung:</strong> Tekan tombol Google di bawah untuk melihat daftar akun Google yang aktif di perangkat ini.
+            </p>
+            <p>
+              <strong>3. Khusus Pembeli / Admin:</strong> Jika masih lupa, hubungi admin atau cek langsung di daftar akun Firebase Console.
+            </p>
+          </div>
+
+          {error && (
+            <p
+              role="alert"
+              className="rounded-lg border border-[#f0c7d0] bg-[#fff0f2] px-3 py-2.5 text-xs font-medium text-[#932e4c]"
+            >
+              {error}
+            </p>
+          )}
+
+          <button
+            type="button"
+            disabled={busy}
+            onClick={handleGoogleSignIn}
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#6b1420] px-4 text-xs font-bold text-white shadow-xs transition-colors duration-150 hover:bg-[#510d16] disabled:opacity-60 whitespace-nowrap"
+          >
+            {busy ? 'Membuka Google...' : 'Cek & Lanjutkan dengan Google'}
+          </button>
+
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => switchMode('login')}
+            className="inline-flex h-10 w-full items-center justify-center rounded-lg border border-[#dfd2bd] bg-white px-4 text-xs font-bold text-[#2d0a10] hover:bg-[#fbf8f3] whitespace-nowrap"
+          >
+            Kembali ke masuk
+          </button>
+        </div>
       ) : (
         <>
           <form onSubmit={handleSubmit} className="mt-5 grid gap-3.5">
@@ -494,7 +543,14 @@ export function AuthModal({
             )}
 
             {mode === 'login' && (
-              <div className="flex justify-end">
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => switchMode('forgot-email')}
+                  className="text-xs font-bold text-[#9a7414] hover:underline"
+                >
+                  Lupa nama email?
+                </button>
                 <button
                   type="button"
                   onClick={() => switchMode('forgot')}
