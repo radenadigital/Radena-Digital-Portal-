@@ -66,6 +66,7 @@ import {
   saveMemberProfile,
   type MemberProfile,
 } from './utils/profile';
+import { applyPageSeo } from './utils/seo';
 
 type NavTab =
   | 'intro'
@@ -624,6 +625,97 @@ export default function App() {
               : activeTab === 'admin'
                 ? 'Panel Admin'
                 : 'Bantuan';
+
+  useEffect(() => {
+    const activeCourse = selectedCourseId
+      ? allCourses.find((c) => c.id === selectedCourseId)
+      : undefined;
+    const formattedTotal = totalCatalogCount.toLocaleString('id-ID');
+
+    if (activeTab === 'intro') {
+      applyPageSeo({
+        title: 'Mesin Digital — Mesin Aset Digital & Kelas Kreatif',
+        description: `Portal Mesin Aset Digital & Kelas Kreatif dari Radena Digital: ${formattedTotal}+ tools bisnis, eBook, eCourse, aset desain, AI & portofolio.`,
+        canonicalPath: '/',
+      });
+      return;
+    }
+
+    if (activeTab === 'products') {
+      if (selectedSection === 'all') {
+        applyPageSeo({
+          title: 'Katalog Produk Digital — Mesin Digital',
+          description: `Jelajahi ${formattedTotal}+ koleksi Mesin Aset Digital siap pakai: tools web, eBook, eCourse, aset desain, direktori AI, dan portofolio.`,
+          canonicalPath: '/produk-digital',
+        });
+      } else {
+        const sectionTitle = activeSubLabel
+          ? `${activeCategoryLabel} (${activeSubLabel}) — Mesin Digital`
+          : `${activeCategoryLabel} — Mesin Digital`;
+        const canonicalParams = new URLSearchParams({ kategori: selectedSection });
+        if (selectedSubIndex >= 0) canonicalParams.set('sub', String(selectedSubIndex));
+        applyPageSeo({
+          title: sectionTitle,
+          description:
+            activeSectionObj?.desc ||
+            `Koleksi ${activeCategoryLabel} terkurasi di portal Mesin Aset Digital Radena Digital.`,
+          canonicalPath: `/produk-digital?${canonicalParams.toString()}`,
+        });
+      }
+      return;
+    }
+
+    if (activeTab === 'explore') {
+      applyPageSeo({
+        title: activeCourse
+          ? `${activeCourse.title} — Mesin Digital`
+          : 'Jelajahi Kelas Video & Materi — Mesin Digital',
+        description:
+          activeCourse?.description ||
+          'Belajar desain visual, editing video, dan produktivitas digital lewat kelas terstruktur di portal Mesin Digital.',
+        canonicalPath: '/jelajahi-kelas',
+      });
+      return;
+    }
+
+    if (activeTab === 'help') {
+      applyPageSeo({
+        title: 'Pusat Bantuan & FAQ — Mesin Digital',
+        description:
+          'Panduan lengkap akses gratis, aktivasi member Full Akses, kelas video, dan penggunaan katalog Mesin Aset Digital.',
+        canonicalPath: '/bantuan',
+      });
+      return;
+    }
+
+    if (activeTab === 'disclaimer') {
+      applyPageSeo({
+        title: 'Disclaimer & Ketentuan — Mesin Digital',
+        description:
+          'Ketentuan penggunaan katalog aset digital, tautan eksternal, dan hak cipta di portal Mesin Digital.',
+        canonicalPath: '/disclaimer',
+      });
+      return;
+    }
+
+    applyPageSeo({
+      title: `${topbarTitle} — Mesin Digital`,
+      description: 'Halaman pengelolaan akun dan pembelajaran anggota Mesin Digital.',
+      canonicalPath: PATH_BY_TAB[activeTab],
+      noIndex: true,
+    });
+  }, [
+    activeTab,
+    selectedSection,
+    selectedSubIndex,
+    selectedCourseId,
+    activeCategoryLabel,
+    activeSubLabel,
+    activeSectionObj,
+    topbarTitle,
+    totalCatalogCount,
+    allCourses,
+  ]);
 
   const isProductsContext = activeTab === 'products';
   const searchValue = isProductsContext ? productQuery : courseQuery;

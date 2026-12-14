@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Allow: /produk-digital
+Allow: /jelajahi-kelas
+Allow: /bantuan
+Allow: /disclaimer
+Disallow: /admin
+Disallow: /akun-saya
+Disallow: /pembelajaran-saya
+
+Sitemap: https://mesindigital.web.id/sitemap.xml
