@@ -801,7 +801,7 @@ export default function App() {
           {/* Fixed Deep Maroon Sidebar */}
           <aside
             aria-label="Navigasi utama"
-            className={`sidebar-scroll fixed inset-y-0 left-0 z-40 flex w-[248px] flex-col overflow-y-auto border-r border-[#3a070d] bg-[#4e0b12] px-3 py-4 text-[#f6eadc] transition-transform duration-200 lg:translate-x-0 ${
+            className={`sidebar-scroll fixed inset-y-0 left-0 z-40 flex w-[264px] flex-col overflow-x-hidden overflow-y-auto border-r border-[#3a070d] bg-[#4e0b12] px-2.5 py-4 text-[#f6eadc] transition-transform duration-200 lg:translate-x-0 ${
               mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
             }`}
           >
@@ -865,12 +865,12 @@ export default function App() {
               </div>
             </div>
 
-            <nav className="mt-5 grid gap-5" aria-label="Menu Mesin Digital">
-              <div>
+            <nav className="mt-5 grid w-full min-w-0 gap-5" aria-label="Menu Mesin Digital">
+              <div className="min-w-0">
                 <p className="mb-1.5 px-2.5 text-[10.5px] font-bold tracking-[0.12em] text-[#e5bc5b]/75 uppercase">
                   Menu
                 </p>
-                <div className="grid gap-1">
+                <div className="grid min-w-0 gap-1">
                   {menuNav.map(({ id, label, icon: Icon }) => {
                     const isActive =
                       activeTab === id && (id !== 'products' || selectedSection === 'all');
@@ -884,7 +884,7 @@ export default function App() {
                             ? navigateTo('products', null, null, 'all')
                             : navigateTo(id)
                         }
-                        className={`flex min-h-[38px] w-full items-center gap-2.5 rounded-[10px] px-3 text-left text-[12.5px] transition-colors duration-150 whitespace-nowrap ${
+                        className={`flex min-h-[38px] w-full min-w-0 items-center gap-2.5 rounded-[10px] px-2.5 text-left text-[12.5px] transition-colors duration-150 whitespace-nowrap ${
                           isActive
                             ? 'bg-[#e5bc5b] font-extrabold text-[#2d0a10] shadow-xs'
                             : 'font-medium text-[#f5e8da]/90 hover:bg-white/10 hover:text-white'
@@ -895,10 +895,10 @@ export default function App() {
                             isActive ? 'text-[#4e0b12]' : 'text-[#e5bc5b]/85'
                           }`}
                         />
-                        <span className="truncate">{label}</span>
+                        <span className="min-w-0 truncate">{label}</span>
                         {id === 'products' && (
                           <span
-                            className={`font-mono-code ml-auto rounded-full px-2 py-0.5 text-[10.5px] font-bold tabular-nums ${
+                            className={`font-mono-code ml-auto shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
                               isActive
                                 ? 'bg-[#4e0b12]/15 text-[#2d0a10]'
                                 : 'bg-[#38070c]/85 text-[#f3e6d8]/85'
@@ -914,11 +914,11 @@ export default function App() {
               </div>
 
               {/* Categorized Digital Products Index */}
-              <div>
+              <div className="min-w-0">
                 <p className="mb-1.5 px-2.5 text-[10.5px] font-bold tracking-[0.12em] text-[#e5bc5b]/75 uppercase">
                   Kategori Produk
                 </p>
-                <div className="grid gap-1">
+                <div className="grid min-w-0 gap-1">
                   {CATALOG_SECTIONS.map((sec) => {
                     const isActive =
                       activeTab === 'products' && selectedSection === sec.id;
@@ -927,9 +927,9 @@ export default function App() {
                     const subCounts = sectionSubCountsMap.get(sec.id);
 
                     return (
-                      <div key={sec.id}>
+                      <div key={sec.id} className="min-w-0">
                         <div
-                          className={`flex min-h-[36px] w-full items-center rounded-[10px] transition-colors ${
+                          className={`flex min-h-[36px] w-full min-w-0 items-center rounded-[10px] transition-colors ${
                             isActive
                               ? 'bg-[#e5bc5b] text-[#2d0a10] shadow-xs'
                               : 'text-[#f5e8da]/90 hover:bg-white/10 hover:text-white'
@@ -939,18 +939,18 @@ export default function App() {
                             type="button"
                             aria-current={isActive && selectedSubIndex === -1 ? 'page' : undefined}
                             onClick={() => handleSelectProductSection(sec.id, -1)}
-                            className={`flex min-w-0 flex-1 items-center gap-2 py-1.5 pl-3 pr-1.5 text-left text-[12.5px] whitespace-nowrap ${
+                            className={`flex min-w-0 flex-1 items-center gap-1.5 py-1.5 pl-2.5 pr-1 text-left text-[12px] whitespace-nowrap ${
                               isActive ? 'font-extrabold' : 'font-medium'
                             }`}
                           >
                             <span
-                              className={`font-mono-code w-5 shrink-0 text-[10.5px] font-bold ${
+                              className={`font-mono-code w-5 shrink-0 text-[10px] font-bold ${
                                 isActive ? 'text-[#4e0b12]' : 'text-[#e5bc5b]'
                               }`}
                             >
                               {sec.code}
                             </span>
-                            <span className="truncate">{sec.name}</span>
+                            <span className="min-w-0 truncate">{sec.name}</span>
                             {!isProductSectionFree(sec.id) && !hasFullAccess && (
                               <Lock
                                 className={`h-3 w-3 shrink-0 ${
@@ -960,7 +960,7 @@ export default function App() {
                               />
                             )}
                             <span
-                              className={`font-mono-code ml-auto rounded-full px-2 py-0.5 text-[10.5px] font-bold tabular-nums ${
+                              className={`font-mono-code ml-auto shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
                                 isActive
                                   ? 'bg-[#4e0b12]/15 text-[#2d0a10]'
                                   : 'bg-[#38070c]/85 text-[#f3e6d8]/85'
@@ -980,7 +980,7 @@ export default function App() {
                                   prev === sec.id ? null : sec.id
                                 )
                               }
-                              className={`mr-1 inline-grid h-7 w-7 shrink-0 place-items-center rounded-md ${
+                              className={`mr-1 inline-grid h-6 w-6 shrink-0 place-items-center rounded-md ${
                                 isActive
                                   ? 'text-[#2d0a10] hover:bg-[#4e0b12]/10'
                                   : 'text-[#f3e6d8]/75 hover:bg-white/10 hover:text-white'
@@ -993,26 +993,26 @@ export default function App() {
                               />
                             </button>
                           ) : (
-                            <span className="w-2 shrink-0" />
+                            <span className="w-1.5 shrink-0" />
                           )}
                         </div>
 
                         {isExpanded && (
-                          <div className="ml-4 mt-1 mb-1.5 grid gap-0.5 border-l border-white/15 pl-2.5">
+                          <div className="ml-3.5 mt-1 mb-1.5 grid min-w-0 gap-0.5 border-l border-white/15 pl-2">
                             <button
                               type="button"
                               aria-current={
                                 isActive && selectedSubIndex === -1 ? 'page' : undefined
                               }
                               onClick={() => handleSelectProductSection(sec.id, -1)}
-                              className={`flex min-h-[30px] w-full items-center justify-between gap-2 rounded-lg px-2.5 text-left text-[11.5px] transition-colors ${
+                              className={`flex min-h-[30px] w-full min-w-0 items-center justify-between gap-2 rounded-lg px-2 text-left text-[11.5px] transition-colors ${
                                 isActive && selectedSubIndex === -1
                                   ? 'bg-[#38070c] font-bold text-[#e5bc5b]'
                                   : 'font-medium text-[#f3e6d8]/80 hover:bg-white/10 hover:text-white'
                               }`}
                             >
-                              <span className="truncate">Semua</span>
-                              <span className="font-mono-code text-[10px] opacity-80 tabular-nums">
+                              <span className="min-w-0 truncate">Semua</span>
+                              <span className="font-mono-code shrink-0 text-[10px] opacity-80 tabular-nums">
                                 {sectionCountsMap.get(sec.id) ?? sec.count}
                               </span>
                             </button>
@@ -1026,14 +1026,14 @@ export default function App() {
                                   type="button"
                                   aria-current={isSubActive ? 'page' : undefined}
                                   onClick={() => handleSelectProductSection(sec.id, idx)}
-                                  className={`flex min-h-[30px] w-full items-center justify-between gap-2 rounded-lg px-2.5 text-left text-[11.5px] transition-colors ${
+                                  className={`flex min-h-[30px] w-full min-w-0 items-center justify-between gap-2 rounded-lg px-2 text-left text-[11.5px] transition-colors ${
                                     isSubActive
                                       ? 'bg-[#38070c] font-bold text-[#e5bc5b]'
                                       : 'font-medium text-[#f3e6d8]/80 hover:bg-white/10 hover:text-white'
                                   }`}
                                 >
-                                  <span className="truncate">{subName}</span>
-                                  <span className="font-mono-code text-[10px] opacity-80 tabular-nums">
+                                  <span className="min-w-0 truncate">{subName}</span>
+                                  <span className="font-mono-code shrink-0 text-[10px] opacity-80 tabular-nums">
                                     {subCount}
                                   </span>
                                 </button>
@@ -1047,11 +1047,11 @@ export default function App() {
                 </div>
               </div>
 
-              <div>
+              <div className="min-w-0">
                 <p className="mb-1.5 px-2.5 text-[10.5px] font-bold tracking-[0.12em] text-[#e5bc5b]/75 uppercase">
                   Lainnya
                 </p>
-                <div className="grid gap-1">
+                <div className="grid min-w-0 gap-1">
                   {secondaryNav.map(({ id, label, icon: Icon }) => {
                     const isActive = activeTab === id;
                     return (
@@ -1159,7 +1159,7 @@ export default function App() {
           </aside>
 
           {/* Main Workspace */}
-          <div className="lg:pl-[248px]">
+          <div className="lg:pl-[264px]">
             {/* Slim Warm-Cream Utility Bar */}
             <header className="sticky top-0 z-20 flex h-[50px] items-center justify-between gap-4 border-b border-[#e6dbc8] bg-[#fbf7ec]/95 px-4 backdrop-blur-xs sm:px-6">
               <div className="flex items-center gap-3 min-w-0">
