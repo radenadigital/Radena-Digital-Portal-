@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Coffee, Download, Lightbulb, X } from 'lucide-react';
+import { downloadImageSafely } from '../utils/downloadImage';
 
 interface TraktirKopiModalProps {
   open: boolean;
@@ -8,6 +9,8 @@ interface TraktirKopiModalProps {
 
 export function TraktirKopiModal({ open, onClose }: TraktirKopiModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const qrisImgRef = useRef<HTMLImageElement>(null);
+  const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -20,6 +23,20 @@ export function TraktirKopiModal({ open, onClose }: TraktirKopiModalProps) {
   }, [open]);
 
   if (!open) return null;
+
+  async function handleDownloadQris() {
+    setDownloading(true);
+    try {
+      await downloadImageSafely({
+        src: '/assets/qris-radena-digital.png',
+        fileName: 'QRIS-Radena-Digital-Agency.png',
+        imgEl: qrisImgRef.current,
+        mimeType: 'image/png',
+      });
+    } finally {
+      setDownloading(false);
+    }
+  }
 
   return (
     <dialog
@@ -66,6 +83,7 @@ export function TraktirKopiModal({ open, onClose }: TraktirKopiModalProps) {
         {/* QRIS Card */}
         <div className="mx-auto mt-3.5 w-[188px] shrink-0 rounded-2xl border-2 border-[#e3bc55] bg-white p-1 shadow-sm sm:w-[200px]">
           <img
+            ref={qrisImgRef}
             src="/assets/qris-radena-digital.png"
             alt="QRIS Radena Digital Agency NMID ID1025461466662"
             referrerPolicy="no-referrer"
@@ -92,14 +110,15 @@ export function TraktirKopiModal({ open, onClose }: TraktirKopiModalProps) {
 
         {/* Actions */}
         <div className="mt-3.5 grid grid-cols-2 gap-2.5">
-          <a
-            href="/assets/qris-radena-digital.png"
-            download="QRIS-Radena-Digital-Agency.png"
-            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full bg-[#f4b41a] px-3.5 text-[11.5px] font-extrabold text-[#2d0a10] shadow-xs transition-colors duration-150 hover:bg-[#e1a20e] whitespace-nowrap"
+          <button
+            type="button"
+            disabled={downloading}
+            onClick={handleDownloadQris}
+            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full bg-[#f4b41a] px-3.5 text-[11.5px] font-extrabold text-[#2d0a10] shadow-xs transition-colors duration-150 hover:bg-[#e1a20e] disabled:opacity-60 whitespace-nowrap"
           >
             <Download className="h-3.5 w-3.5 shrink-0" />
-            Simpan QRIS
-          </a>
+            {downloading ? 'Menyimpan...' : 'Simpan QRIS'}
+          </button>
 
           <button
             type="button"

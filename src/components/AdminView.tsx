@@ -52,6 +52,10 @@ import {
   type FullAccessMemberItem,
   type RegisteredUserItem,
 } from '../utils/firebaseContent';
+import promoBannerImg from '../assets/promo/promo-mesin-digital-banner-16x9.jpg';
+import promoFeedImg from '../assets/promo/promo-mesin-digital-feed-1x1.jpg';
+import promoStoryImg from '../assets/promo/promo-mesin-digital-story-9x16.jpg';
+import { downloadImageSafely } from '../utils/downloadImage';
 import { getSafeHref } from '../utils/url';
 
 interface AdminViewProps {
@@ -121,6 +125,8 @@ export function AdminView({
 
   const [adminTab, setAdminTab] = useState<'course' | 'ecourse' | 'users' | 'members' | 'promo'>('course');
   const [copiedPromoId, setCopiedPromoId] = useState<string | null>(null);
+  const [downloadingPromoId, setDownloadingPromoId] = useState<string | null>(null);
+  const promoImgRefs = React.useRef<Record<string, HTMLImageElement | null>>({});
 
   // Interactive Course Form
   const [courseTitle, setCourseTitle] = useState('');
@@ -2322,30 +2328,30 @@ export function AdminView({
               label: 'Feed Kotak (1:1)',
               channels: 'Instagram Feed · Facebook · Threads',
               fileName: 'promo-mesin-digital-feed-1x1.jpg',
-              src: '/assets/promo/promo-mesin-digital-feed-1x1.jpg',
+              src: promoFeedImg,
               aspectClass: 'aspect-square',
               caption:
-                'Masih cari tools, eCourse, dan aset digital secara terpisah? Sekarang semua sudah rapi di 1 portal: Mesin Digital!\n\n✅ Daftar GRATIS (aktivasi email): langsung dapat akses E-Course Editing TikTok + 3 kategori (Direktori AI, Portofolio, Video & Referensi).\n👑 Upgrade FULL AKSES: buka 1.419+ koleksi (14 Tools Web, 14 eBook, 123 eCourse, 371 Aset Digital & Bonus).\n\nCoba gratis sekarang di: https://aset-digital.netlify.app',
+                'Masih cari tools, eCourse, dan aset digital secara terpisah? Sekarang semua sudah rapi di 1 portal: Mesin Digital!\n\n✅ Daftar GRATIS (aktivasi email): langsung dapat akses E-Course Editing TikTok + 3 kategori (Direktori AI, Portofolio, Video & Referensi).\n👑 Upgrade FULL AKSES: buka 1.422+ koleksi (14 Tools Web, 14 eBook, 123 eCourse, 371 Aset Digital & Bonus).\n\nCoba gratis sekarang di: https://aset-digital.netlify.app',
             },
             {
               id: 'story-9x16',
               label: 'Story & Reels (9:16)',
               channels: 'IG Story · TikTok · Status WhatsApp',
               fileName: 'promo-mesin-digital-story-9x16.jpg',
-              src: '/assets/promo/promo-mesin-digital-story-9x16.jpg',
+              src: promoStoryImg,
               aspectClass: 'aspect-[9/16] max-h-[420px] mx-auto',
               caption:
-                'Buat kamu yang lagi bangun bisnis atau konten digital, coba dulu paket GRATIS di Mesin Digital (cukup aktivasi email): langsung kebuka E-Course Editing TikTok + Direktori AI & Portofolio!\n\nMau buka semua 1.419+ produk & eCourse? Tinggal upgrade ke Full Akses.\nCek langsung di: https://aset-digital.netlify.app',
+                'Buat kamu yang lagi bangun bisnis atau konten digital, coba dulu paket GRATIS di Mesin Digital (cukup aktivasi email): langsung kebuka E-Course Editing TikTok + Direktori AI & Portofolio!\n\nMau buka semua 1.422+ produk & eCourse? Tinggal upgrade ke Full Akses.\nCek langsung di: https://aset-digital.netlify.app',
             },
             {
               id: 'banner-16x9',
               label: 'Banner Lebar (16:9)',
               channels: 'Header Facebook · X/Twitter · YouTube · Blog',
               fileName: 'promo-mesin-digital-banner-16x9.jpg',
-              src: '/assets/promo/promo-mesin-digital-banner-16x9.jpg',
+              src: promoBannerImg,
               aspectClass: 'aspect-video',
               caption:
-                'Satu Portal Lengkap untuk Tools Bisnis, eCourse Video & Aset Digital Siap Pakai. Jelajahi 1.419+ koleksi terkurasi di https://aset-digital.netlify.app — daftar gratis sekarang!',
+                'Satu Portal Lengkap untuk Tools Bisnis, eCourse Video & Aset Digital Siap Pakai. Jelajahi 1.422+ koleksi terkurasi di https://aset-digital.netlify.app — daftar gratis sekarang!',
             },
           ];
 
@@ -2360,6 +2366,25 @@ export function AdminView({
             }
           }
 
+          async function handleDownloadPromo(asset: (typeof promoAssets)[number]) {
+            setDownloadingPromoId(asset.id);
+            try {
+              const ok = await downloadImageSafely({
+                src: asset.src,
+                fileName: asset.fileName,
+                imgEl: promoImgRefs.current[asset.id] ?? null,
+                mimeType: 'image/jpeg',
+              });
+              if (ok) {
+                onNotify(`Gambar ${asset.fileName} berhasil diunduh.`);
+              } else {
+                onNotify('Gagal mengunduh gambar. Coba klik kanan pada gambar lalu pilih Simpan gambar.');
+              }
+            } finally {
+              setDownloadingPromoId(null);
+            }
+          }
+
           return (
             <div className="grid gap-6">
               <div className="rounded-2xl border border-[#eae0d0] bg-white p-6">
@@ -2371,68 +2396,75 @@ export function AdminView({
                 </p>
 
                 <div className="mt-6 grid gap-6 lg:grid-cols-3 lg:items-start">
-                  {promoAssets.map((asset) => (
-                    <article
-                      key={asset.id}
-                      className="flex flex-col gap-3.5 rounded-2xl border border-[#eae0d0] bg-[#fbf8f3] p-4"
-                    >
-                      <div>
-                        <p className="text-sm font-extrabold text-[#2d0a10]">
-                          {asset.label}
-                        </p>
-                        <p className="text-[11px] font-medium text-[#6e5357]">
-                          {asset.channels}
-                        </p>
-                      </div>
+                  {promoAssets.map((asset) => {
+                    const isDownloading = downloadingPromoId === asset.id;
+                    return (
+                      <article
+                        key={asset.id}
+                        className="flex flex-col gap-3.5 rounded-2xl border border-[#eae0d0] bg-[#fbf8f3] p-4"
+                      >
+                        <div>
+                          <p className="text-sm font-extrabold text-[#2d0a10]">
+                            {asset.label}
+                          </p>
+                          <p className="text-[11px] font-medium text-[#6e5357]">
+                            {asset.channels}
+                          </p>
+                        </div>
 
-                      <div className="overflow-hidden rounded-xl border border-[#eae0d0] bg-[#2d0a10] p-2">
-                        <img
-                          src={asset.src}
-                          alt={`Gambar promosi ${asset.label} Mesin Digital`}
-                          referrerPolicy="no-referrer"
-                          className={`w-full rounded-lg object-contain ${asset.aspectClass}`}
-                        />
-                      </div>
+                        <div className="overflow-hidden rounded-xl border border-[#eae0d0] bg-[#2d0a10] p-2">
+                          <img
+                            ref={(el) => {
+                              promoImgRefs.current[asset.id] = el;
+                            }}
+                            src={asset.src}
+                            alt={`Gambar promosi ${asset.label} Mesin Digital`}
+                            referrerPolicy="no-referrer"
+                            className={`w-full rounded-lg object-contain ${asset.aspectClass}`}
+                          />
+                        </div>
 
-                      <div className="rounded-xl border border-[#eae0d0] bg-white p-3">
-                        <p className="text-[11px] font-bold text-[#9a7414]">
-                          Saran Caption
-                        </p>
-                        <p className="mt-1 whitespace-pre-line text-[11px] leading-relaxed text-[#4d2c31] line-clamp-5">
-                          {asset.caption}
-                        </p>
-                      </div>
+                        <div className="rounded-xl border border-[#eae0d0] bg-white p-3">
+                          <p className="text-[11px] font-bold text-[#9a7414]">
+                            Saran Caption
+                          </p>
+                          <p className="mt-1 whitespace-pre-line text-[11px] leading-relaxed text-[#4d2c31] line-clamp-5">
+                            {asset.caption}
+                          </p>
+                        </div>
 
-                      <div className="mt-auto grid grid-cols-2 gap-2">
-                        <a
-                          href={asset.src}
-                          download={asset.fileName}
-                          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[#6b1420] px-3 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#510d16] whitespace-nowrap"
-                        >
-                          <Download className="h-3.5 w-3.5 text-[#e3bc55]" />
-                          Unduh Gambar
-                        </a>
+                        <div className="mt-auto grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            disabled={isDownloading}
+                            onClick={() => handleDownloadPromo(asset)}
+                            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[#6b1420] px-3 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#510d16] disabled:opacity-60 whitespace-nowrap"
+                          >
+                            <Download className="h-3.5 w-3.5 text-[#e3bc55]" />
+                            {isDownloading ? 'Mengunduh...' : 'Unduh Gambar'}
+                          </button>
 
-                        <button
-                          type="button"
-                          onClick={() => handleCopyCaption(asset.id, asset.caption)}
-                          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-[#e3cc98] bg-white px-3 text-xs font-bold text-[#6b1420] transition-colors hover:bg-[#fbf3e2] whitespace-nowrap"
-                        >
-                          {copiedPromoId === asset.id ? (
-                            <>
-                              <Check className="h-3.5 w-3.5 text-[#246047]" />
-                              Tersalin
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="h-3.5 w-3.5" />
-                              Salin Caption
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    </article>
-                  ))}
+                          <button
+                            type="button"
+                            onClick={() => handleCopyCaption(asset.id, asset.caption)}
+                            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-[#e3cc98] bg-white px-3 text-xs font-bold text-[#6b1420] transition-colors hover:bg-[#fbf3e2] whitespace-nowrap"
+                          >
+                            {copiedPromoId === asset.id ? (
+                              <>
+                                <Check className="h-3.5 w-3.5 text-[#246047]" />
+                                Tersalin
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3.5 w-3.5" />
+                                Salin Caption
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
                 </div>
               </div>
             </div>
