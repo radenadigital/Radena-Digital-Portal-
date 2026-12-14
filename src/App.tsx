@@ -16,6 +16,7 @@ import {
   ExternalLink,
   GraduationCap,
   HelpCircle,
+  Home,
   Lock,
   LogOut,
   Menu,
@@ -30,6 +31,7 @@ import { AdminView } from './components/AdminView';
 import { AuthModal, type AuthMode, type MemberUser } from './components/AuthModal';
 import { CatalogItemModal } from './components/CatalogItemModal';
 import { CoursesView, lessonKey } from './components/CoursesView';
+import { IntroView } from './components/IntroView';
 import { ProductsView, type SelectedProductSection } from './components/ProductsView';
 import { TraktirKopiModal } from './components/TraktirKopiModal';
 import {
@@ -66,6 +68,7 @@ import {
 } from './utils/profile';
 
 type NavTab =
+  | 'intro'
   | 'products'
   | 'explore'
   | 'learning'
@@ -75,6 +78,7 @@ type NavTab =
   | 'admin';
 
 const PATH_BY_TAB: Record<NavTab, string> = {
+  intro: '/',
   products: '/produk-digital',
   explore: '/jelajahi-kelas',
   learning: '/pembelajaran-saya',
@@ -86,13 +90,16 @@ const PATH_BY_TAB: Record<NavTab, string> = {
 
 function getInitialTab(): NavTab {
   const path = window.location.pathname.replace(/\/+$/, '');
+  if (path === '/produk-digital') return 'products';
   if (path === '/jelajahi-kelas') return 'explore';
   if (path === '/pembelajaran-saya') return 'learning';
   if (path === '/akun-saya') return 'account';
   if (path === '/bantuan') return 'help';
   if (path === '/disclaimer') return 'disclaimer';
   if (path === '/admin') return 'admin';
-  return 'products';
+  const params = new URLSearchParams(window.location.search);
+  if (params.has('kategori')) return 'products';
+  return 'intro';
 }
 
 function getInitialSection(): SelectedProductSection {
@@ -647,6 +654,7 @@ export default function App() {
     : '';
 
   const menuNav: Array<{ id: NavTab; label: string; icon: typeof Package }> = [
+    { id: 'intro', label: 'Beranda', icon: Home },
     { id: 'explore', label: 'Jelajahi Kelas', icon: Compass },
     { id: 'products', label: 'Produk Digital', icon: Package },
     { id: 'learning', label: 'Pembelajaran Saya', icon: GraduationCap },
@@ -661,31 +669,56 @@ export default function App() {
       : []),
   ];
 
+  const introSectionsSummary = CATALOG_SECTIONS.map((sec) => ({
+    id: sec.id,
+    name: sec.name,
+    count: sectionCountsMap.get(sec.id) ?? sec.count,
+    isFree: isProductSectionFree(sec.id),
+  }));
+
   return (
     <div className="min-h-screen bg-[#fbf8f3] text-[#2d0a10]">
-      {/* Mobile Drawer Backdrop */}
-      {mobileMenuOpen && (
-        <button
-          type="button"
-          aria-label="Tutup menu samping"
-          onClick={() => setMobileMenuOpen(false)}
-          className="fixed inset-0 z-30 bg-[#1f060a]/45 lg:hidden"
+      {activeTab === 'intro' ? (
+        <IntroView
+          totalCatalogCount={totalCatalogCount}
+          totalCoursesCount={allCourses.length}
+          sectionsSummary={introSectionsSummary}
+          member={member}
+          hasFullAccess={hasFullAccess}
+          onEnterProducts={(sectionId) =>
+            navigateTo('products', null, null, sectionId ?? 'all')
+          }
+          onEnterCourses={() => navigateTo('explore')}
+          onRequireAuth={(mode) => setAuthModalMode(mode)}
+          onOpenHelp={() => navigateTo('help')}
+          onOpenDisclaimer={() => navigateTo('disclaimer')}
+          onOpenTraktir={() => setTraktirOpen(true)}
         />
-      )}
+      ) : (
+        <>
+          {/* Mobile Drawer Backdrop */}
+          {mobileMenuOpen && (
+            <button
+              type="button"
+              aria-label="Tutup menu samping"
+              onClick={() => setMobileMenuOpen(false)}
+              className="fixed inset-0 z-30 bg-[#1f060a]/45 lg:hidden"
+            />
+          )}
 
-      {/* Fixed Sidebar */}
-      <aside
-        aria-label="Navigasi utama"
-        className={`fixed inset-y-0 left-0 z-40 flex w-[264px] flex-col overflow-y-auto border-r border-[#eae0d0] bg-white px-4 py-6 transition-transform duration-200 lg:translate-x-0 ${
-          mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
-      >
-        <div className="flex items-center justify-between px-2">
-          <button
-            type="button"
-            onClick={() => navigateTo('products', null, null, 'all')}
-            className="flex items-center gap-2.5 rounded-lg text-left"
+          {/* Fixed Sidebar */}
+          <aside
+            aria-label="Navigasi utama"
+            className={`fixed inset-y-0 left-0 z-40 flex w-[264px] flex-col overflow-y-auto border-r border-[#eae0d0] bg-white px-4 py-6 transition-transform duration-200 lg:translate-x-0 ${
+              mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
+            }`}
           >
+            <div className="flex items-center justify-between px-2">
+              <button
+                type="button"
+                onClick={() => navigateTo('intro')}
+                className="flex items-center gap-2.5 rounded-lg text-left"
+              >
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[#6b1420] text-[#e3bc55] shadow-xs">
               <BookOpen className="h-[18px] w-[18px]" />
             </span>
@@ -1220,6 +1253,8 @@ export default function App() {
           )}
         </main>
       </div>
+        </>
+      )}
 
       {/* Interactive Modals */}
       {authModalMode && (
